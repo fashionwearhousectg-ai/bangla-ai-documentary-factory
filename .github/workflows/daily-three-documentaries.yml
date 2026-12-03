@@ -187,4 +187,9 @@ jobs:
 
       - name: Show Muse gateway logs if generation fails
         if: failure()
-        run: docker logs muse2api
+        run: |
+          if docker container inspect muse2api >/dev/null 2>&1; then
+            docker logs muse2api
+          else
+            echo "Muse gateway container was not created; see the earlier failed step."
+          fi
