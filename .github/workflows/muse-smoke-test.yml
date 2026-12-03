@@ -44,22 +44,29 @@ jobs:
           ref: e316a463756422d078cd30e493306ed86247e3a9
           path: .gateway-src
 
-      - name: Enable Chromium's setuid sandbox in the gateway image
+      - name: Configure Chromium for restricted CI container
         run: |
-          # Debian splits Chromium's privileged sandbox helper into its own package.
-          # Install it rather than disabling Chromium's sandbox at launch.
-          sed -i 's/chromium fonts-wqy-zenhei ca-certificates/chromium chromium-sandbox fonts-wqy-zenhei ca-certificates/' .gateway-src/Dockerfile
-          grep -q 'chromium chromium-sandbox' .gateway-src/Dockerfile
+          python - <<'PY'
+          from pathlib import Path
+          path = Path(".gateway-src/src/muse2api/drivers/browser/chromium.py")
+          source = path.read_text()
+          old = '''        if hasattr(os, "geteuid") and os.geteuid() == 0:
+                    args.insert(1, "--no-sandbox")
+          '''
+          new = '''        # GitHub-hosted Actions Docker containers do not permit Chromium's
+                # user/PID namespace sandbox. This gateway runs only in this
+                # short-lived, isolated CI container, so use the CI-compatible
+                # no-sandbox mode. Never use this setting on a public server.
+                args.insert(1, "--no-sandbox")
+          '''
+          if old not in source:
+              raise SystemExit("Could not find the expected Chromium sandbox block; refusing an unsafe blind patch.")
+          path.write_text(source.replace(old, new, 1))
+          PY
+          grep -n -B 4 -A 3 'no-sandbox' .gateway-src/src/muse2api/drivers/browser/chromium.py
 
       - name: Build unofficial browser gateway
-        run: |
-          docker build -t muse2api-browser .gateway-src
-          docker run --rm --entrypoint /bin/sh muse2api-browser -c '
-            test -x /usr/lib/chromium/chrome-sandbox &&
-            stat -c "Chromium sandbox helper: %U:%G mode %a" /usr/lib/chromium/chrome-sandbox &&
-            test "$(stat -c %u /usr/lib/chromium/chrome-sandbox)" = "0" &&
-            test "$(stat -c %a /usr/lib/chromium/chrome-sandbox)" = "4755"
-          '
+        run: docker build -t muse2api-browser .gateway-src
 
       - name: Start browser gateway
         env:
