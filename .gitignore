@@ -1,0 +1,15 @@
+.env
+*.env
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.cache/
+cache/
+output/
+renders/
+downloads/
+*.mp4
+*.mp3
+*.wav
+*.srt
