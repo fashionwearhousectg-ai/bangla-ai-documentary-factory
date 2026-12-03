@@ -173,3 +173,5 @@ scene.render.resolution_percentage=70
 scene.frame_set(1)
 print("3D scene configured:", frames, "frames", duration, "seconds")
 bpy.ops.render.render(animation=True)
+
+# Preview renderer revision: trigger cloud 3D render workflow.
