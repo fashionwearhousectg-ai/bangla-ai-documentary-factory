@@ -44,7 +44,7 @@ def main():
         "YOUTUBE_DESCRIPTION",
         "পৃথিবীর গভীর সমুদ্র, মারিয়ানা খাদ, হাইড্রোথার্মাল ভেন্ট এবং সমুদ্রতল অনুসন্ধানের অজানা জগৎ নিয়ে একটি বাংলা তথ্যচিত্র।\n\n#বাংলা_তথ্যচিত্র #বিজ্ঞান #সমুদ্র",
     )
-    visibility = os.environ.get("YOUTUBE_PRIVACY_STATUS", "unlisted").lower()
+    visibility = os.environ.get("YOUTUBE_PRIVACY_STATUS", "public").lower()
     if visibility not in {"private", "unlisted", "public"}:
         raise SystemExit("YOUTUBE_PRIVACY_STATUS must be private, unlisted, or public.")
 
