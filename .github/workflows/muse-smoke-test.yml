@@ -20,22 +20,84 @@ permissions:
 jobs:
   muse-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
-      - name: Check out repository
+      - name: Check out documentary factory
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Validate required secrets
+        env:
+          MUSE_COOKIES_JSON: ${{ secrets.MUSE_COOKIES_JSON }}
+        run: |
+          if [ -z "$MUSE_COOKIES_JSON" ]; then
+            echo "::error::Add MUSE_COOKIES_JSON in repository Actions secrets."
+            exit 1
+          fi
+
+      - name: Check out pinned unofficial Muse gateway
+        uses: actions/checkout@v4
         with:
-          python-version: "3.11"
+          repository: www222fff/muse2api
+          ref: e316a463756422d078cd30e493306ed86247e3a9
+          path: .gateway-src
+
+      - name: Build unofficial browser gateway
+        run: docker build -t muse2api-browser .gateway-src
+
+      - name: Start browser gateway
+        env:
+          MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
+        run: |
+          if [ -z "$MUSE2API_API_KEY" ]; then
+            echo "::error::Add MUSE2API_API_KEY in repository Actions secrets."
+            exit 1
+          fi
+          docker run -d --name muse2api \
+            -p 127.0.0.1:18610:18610 \
+            -e MUSE2API_HOST=0.0.0.0 \
+            -e MUSE2API_PORT=18610 \
+            -e MUSE2API_DRIVER=browser \
+            -e MUSE2API_SITE_URL=https://muse.ai \
+            -e MUSE2API_CHROMIUM_PATH=/usr/bin/chromium \
+            -e MUSE2API_HEADLESS=true \
+            -e MUSE2API_API_KEY="$MUSE2API_API_KEY" \
+            -e MUSE2API_ADMIN_KEY="$MUSE2API_API_KEY" \
+            muse2api-browser
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:18610/healthz >/dev/null; then
+              break
+            fi
+            sleep 3
+          done
+          curl --fail http://127.0.0.1:18610/healthz
+          curl --fail http://127.0.0.1:18610/readyz
+
+      - name: Import Muse browser session securely
+        env:
+          MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
+          MUSE_COOKIES_JSON: ${{ secrets.MUSE_COOKIES_JSON }}
+        run: |
+          python - <<'PY'
+          import json, os, requests
+          cookies = json.loads(os.environ["MUSE_COOKIES_JSON"])
+          if not isinstance(cookies, dict) or not cookies.get("hatch_sess") or not cookies.get("hatch_native_auth_device"):
+              raise SystemExit("Cookie JSON must contain hatch_sess and hatch_native_auth_device.")
+          response = requests.post(
+              "http://127.0.0.1:18610/admin/accounts",
+              headers={"Authorization": "Bearer " + os.environ["MUSE2API_API_KEY"]},
+              json={"label": "muse-free-primary", "cookies": cookies},
+              timeout=30,
+          )
+          response.raise_for_status()
+          print("Muse browser session imported for this temporary runner.")
+          PY
 
       - name: Install HTTP client
         run: python -m pip install requests
 
       - name: Generate one Muse test clip
         env:
-          MUSE2API_BASE_URL: ${{ secrets.MUSE2API_BASE_URL }}
+          MUSE2API_BASE_URL: http://127.0.0.1:18610
           MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
           MUSE_TEST_PROMPT: ${{ inputs.prompt }}
           MUSE_TEST_DURATION: ${{ inputs.duration }}
@@ -53,3 +115,7 @@ jobs:
           path: output/muse-test.mp4
           if-no-files-found: error
           retention-days: 3
+
+      - name: Show gateway logs on failure
+        if: failure()
+        run: docker logs muse2api
