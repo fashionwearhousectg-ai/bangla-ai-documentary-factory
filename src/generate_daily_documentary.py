@@ -61,12 +61,22 @@ JSON ছাড়া কিছু দেবে না। schema:
         if "generateContent" in m.get("supportedGenerationMethods", [])
         and m.get("name", "").startswith("models/")
     ]
+    # Audio/TTS, image, live and embedding models may advertise
+    # generateContent but cannot produce the JSON text script required here.
+    non_text_markers = ("-tts", "audio", "-live", "embedding", "-image")
+    supported = [
+        m for m in supported
+        if not any(marker in m.get("name", "").lower() for marker in non_text_markers)
+    ]
     preference = [
-        "gemini-2.5-flash",
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3.1-flash-lite",
+        "gemini-3-flash-preview",
         "gemini-2.5-flash-lite",
-        "gemini-2.0-flash",
-        "gemini-2.0-flash-lite",
-        "gemini-1.5-flash",
+        "gemini-2.5-flash",
     ]
     def model_rank(model):
         name = model["name"].removeprefix("models/")
@@ -78,7 +88,8 @@ JSON ছাড়া কিছু দেবে না। schema:
     if not supported:
         names = [m.get("name", "unknown") for m in available]
         raise SystemExit(
-            "Gemini API key has no model advertising generateContent. "
+            "No TEXT-generation model is available to this Gemini API key. "
+            "Audio/TTS models are intentionally excluded because this step must create JSON script text. "
             f"Models returned by GET /v1beta/models: {names}"
         )
     selected = supported[0]["name"]
@@ -110,7 +121,19 @@ JSON ছাড়া কিছু দেবে না। schema:
                 "No model returned by GET /v1beta/models accepted generateContent. "
                 + "; ".join(failures)
             )
-    response.raise_for_status()
+    if not response.ok:
+        # Include Google's validation message in the Actions log, never the API key.
+        try:
+            error_detail = response.json().get("error", {})
+            error_message = error_detail.get("message", response.text[:2000])
+            error_status = error_detail.get("status", "UNKNOWN")
+        except Exception:
+            error_message = response.text[:2000]
+            error_status = "UNKNOWN"
+        raise SystemExit(
+            f"Gemini text generation failed: HTTP {response.status_code} "
+            f"({error_status}) using {selected}. Google response: {error_message}"
+        )
     payload=response.json()
     try:
         raw=payload["candidates"][0]["content"]["parts"][0]["text"]
