@@ -1,0 +1,50 @@
+name: Render first Bangla documentary video
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Edge TTS
+        run: python -m pip install edge-tts
+
+      - name: Generate Bengali voiceover
+        run: |
+          python src/generate_voiceover.py \
+            --input input/first-documentary-voiceover.txt \
+            --output output/audio/first-documentary-voiceover.mp3 \
+            --voice bn-BD-PradeepNeural \
+            --rate=-8% \
+            --pitch=-5Hz
+
+      - name: Download footage and render documentary
+        run: python src/render_documentary.py
+
+      - name: Save finished video
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-documentary-video
+          path: |
+            output/first-documentary.mp4
+            output/CREDITS.txt
+          if-no-files-found: error
+          retention-days: 7
