@@ -218,6 +218,30 @@ def render_art(theme,t,scene):
 def render_scene(index,scene,audio):
     target=WORK/f"scene-{index:02d}.mp4"
     seconds=duration(audio)
+
+    # Prefer the scene-matched Muse AI clip when available. Loop the short clip
+    # under its own narration, then add Bengali title/fact typography.
+    muse_clip=Path("output")/"muse-scenes"/f"scene-{index:02d}.mp4"
+    if muse_clip.exists():
+        overlay=WORK/f"overlay-{index:02d}.png"
+        layer=Image.new("RGBA",(W,H),(0,0,0,0))
+        od=ImageDraw.Draw(layer)
+        od.rounded_rectangle((48,560,1232,700),radius=22,fill=(2,16,27,205),outline=(79,167,184,190),width=2)
+        od.text((82,578),scene["title"],font=FONT,fill=(255,255,255,255),stroke_width=1,stroke_fill=(0,0,0,180))
+        od.text((84,642),scene["sub"],font=FONT_SMALL,fill=(174,224,234,255))
+        od.rounded_rectangle((760,42,1230,112),radius=14,fill=(1,22,34,205),outline=(255,196,111,210),width=2)
+        od.text((995,77),scene["fact"],font=FONT_LABEL,fill=(255,222,157,255),anchor="mm")
+        layer.save(overlay)
+        run([
+            "ffmpeg","-y","-stream_loop","-1","-i",str(muse_clip),
+            "-i",str(audio),"-loop","1","-framerate",str(FPS),"-i",str(overlay),
+            "-filter_complex",f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[bg];[bg][2:v]overlay=0:0:shortest=1[v]",
+            "-map","[v]","-map","1:a:0","-t",f"{seconds:.3f}",
+            "-c:v","libx264","-preset","fast","-crf","20","-pix_fmt","yuv420p",
+            "-c:a","aac","-b:a","160k","-movflags","+faststart",str(target)
+        ])
+        print(f"Scene {index}: Muse AI visual | {seconds:.1f}s narration")
+        return target
     frames=max(1,math.ceil(seconds*FPS))
     cmd=["ffmpeg","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","-","-an","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-movflags","+faststart",str(target)]
     proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
