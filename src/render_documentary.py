@@ -44,6 +44,9 @@ def gradient():
         for x in range(W): p[x,y]=c
     return im
 
+BASE = gradient()
+
+
 def centered(draw, text, y, font, fill, anchor="mm"):
     draw.text((W//2,y),text,font=font,fill=fill,anchor=anchor,stroke_width=1,stroke_fill=(0,10,18))
 
@@ -74,7 +77,7 @@ def draw_seafloor(d,level=570):
         d.arc((650,y-45,1400,y+130),190,350,fill=(40,87,91),width=2)
 
 def render_art(theme,t,scene):
-    im=gradient()
+    im=BASE.copy()
     d=ImageDraw.Draw(im,"RGBA")
     # Distant shafts of light in the upper ocean
     for i in range(8):
