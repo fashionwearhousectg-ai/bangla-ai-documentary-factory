@@ -1,0 +1,25 @@
+language: "bn"
+timezone: "Asia/Dhaka"
+
+schedule:
+  long_videos_per_day: 1
+  short_videos_per_day: 1
+  long_duration_minutes: [6, 10]
+  short_duration_seconds: [45, 60]
+
+categories:
+  - "রহস্যময় পৃথিবী"
+  - "প্রযুক্তি ও আবিষ্কার"
+  - "ইতিহাস ও সভ্যতা"
+  - "বিজ্ঞান ও মহাবিশ্ব"
+  - "পৃথিবীর বিস্ময়"
+  - "অজানা তথ্য ও রহস্য"
+
+publishing:
+  enabled: false
+  youtube_visibility: "private"
+  facebook_enabled: false
+
+media:
+  require_license_review: true
+  keep_attribution_records: true
