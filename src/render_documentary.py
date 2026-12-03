@@ -103,7 +103,7 @@ def main():
             raise SystemExit(f"Missing scene voiceover: {audio}")
         scenes.append(render_scene(index, scene, audio))
     concat = WORK / "scenes.txt"
-    concat.write_text("".join(f"file '{p.resolve().as_posix()}'\\n" for p in scenes), encoding="utf-8")
+    concat.write_text("".join(f"file '{p.resolve().as_posix()}'\n" for p in scenes), encoding="utf-8")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     joined = WORK / "joined.mp4"
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat), "-c", "copy", str(joined)])
@@ -115,10 +115,10 @@ def main():
          "-movflags", "+faststart", str(OUT)])
     credits = ROOT / "output" / "CREDITS.txt"
     credits.write_text(
-        "Visuals: original illustrative motion graphics generated locally by Bangla AI Documentary Factory.\\n"
-        "No NOAA footage, third-party stock footage, logos, or watermarks are used in this render.\\n"
-        "Background ambience: original low-level audio generated locally.\\n"
-        "Note: trench, ridge and hydrothermal vent visuals are explanatory illustrations, not authentic expedition footage.\\n",
+        "Visuals: original illustrative motion graphics generated locally by Bangla AI Documentary Factory.\n"
+        "No NOAA footage, third-party stock footage, logos, or watermarks are used in this render.\n"
+        "Background ambience: original low-level audio generated locally.\n"
+        "Note: trench, ridge and hydrothermal vent visuals are explanatory illustrations, not authentic expedition footage.\n",
         encoding="utf-8"
     )
     print(f"VIDEO READY: {OUT} ({OUT.stat().st_size} bytes), duration {total:.1f}s")
