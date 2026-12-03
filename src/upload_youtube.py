@@ -18,8 +18,7 @@ def main():
     raw_client = os.environ.get("YOUTUBE_CLIENT_SECRET_JSON", "").strip()
     refresh_token = os.environ.get("YOUTUBE_REFRESH_TOKEN", "").strip()
     if not raw_client or not refresh_token:
-        print("YouTube upload skipped: add YOUTUBE_CLIENT_SECRET_JSON and YOUTUBE_REFRESH_TOKEN in GitHub Actions Secrets.")
-        return 0
+        raise SystemExit("YouTube upload blocked: YOUTUBE_CLIENT_SECRET_JSON and YOUTUBE_REFRESH_TOKEN are required.")
     if not VIDEO.is_file() or VIDEO.stat().st_size < 100_000:
         raise SystemExit(f"Rendered video missing or too small: {VIDEO}")
 
@@ -39,11 +38,13 @@ def main():
     credentials.refresh(Request())
 
     youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
-    title = os.environ.get("YOUTUBE_TITLE", "সমুদ্রের তলদেশের এক অজানা বিশ্ব | বাংলা তথ্যচিত্র")
-    description = os.environ.get(
-        "YOUTUBE_DESCRIPTION",
-        "পৃথিবীর গভীর সমুদ্র, মারিয়ানা খাদ, হাইড্রোথার্মাল ভেন্ট এবং সমুদ্রতল অনুসন্ধানের অজানা জগৎ নিয়ে একটি বাংলা তথ্যচিত্র।\n\n#বাংলা_তথ্যচিত্র #বিজ্ঞান #সমুদ্র",
-    )
+    plan_path = Path("output/documentary.json")
+    if not plan_path.is_file():
+        raise SystemExit("Missing output/documentary.json; refusing upload without unique metadata.")
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    hashtags = " ".join(plan.get("hashtags", ["#বাংলা_তথ্যচিত্র", "#জ্ঞান"]))
+    title = os.environ.get("YOUTUBE_TITLE", plan["title"])
+    description = os.environ.get("YOUTUBE_DESCRIPTION", plan["description"] + "\n\n" + hashtags + "\n\nপ্রতিদিন নতুন বাংলা তথ্যচিত্র পেতে চ্যানেলটি সাবস্ক্রাইব করুন।")
     visibility = os.environ.get("YOUTUBE_PRIVACY_STATUS", "public").lower()
     if visibility not in {"private", "unlisted", "public"}:
         raise SystemExit("YOUTUBE_PRIVACY_STATUS must be private, unlisted, or public.")
