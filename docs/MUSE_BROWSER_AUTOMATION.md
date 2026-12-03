@@ -1,56 +1,66 @@
 # Muse Browser Automation Integration (Unofficial)
 
-This repository now has a small client and a manual GitHub Actions smoke test for a
-muse2api-compatible browser/CDP gateway.
+This repository includes a manual smoke-test workflow that starts the third-party
+muse2api browser/CDP gateway inside a temporary GitHub Actions runner. It does not
+require a permanent VPS for the first test.
 
 ## Important limitations
 
 - This is **not an official Muse API**. It drives the Muse web app through a third-party
   browser gateway. The upstream site can change and break automation.
-- The gateway's browser driver is marked as needing live testing by its maintainers.
-- A persistent, always-on host is required for the gateway and its Chromium browser.
-  GitHub-hosted runners are temporary and must not be used as the permanent gateway.
-- The user's Muse Free plan quota applies. This integration cannot bypass quotas or
-  guarantee 2–3 long documentaries per day.
-- Muse video output is short clips (the current gateway docs describe up to ~10 seconds);
-  full documentaries require many clips plus local/cloud assembly.
-- Use a separate Muse account if you choose to test unofficial automation, and first
-  confirm it complies with Muse's terms and your account's rules.
+- The gateway maintainer marks the browser driver as needing live testing against a
+  real Muse account.
+- The gateway runs only for the duration of a GitHub Actions job. The runner is temporary;
+  no persistent browser session is kept between runs.
+- Your Muse Free plan quota applies. This integration cannot bypass quotas or guarantee
+  2–3 long documentaries per day.
+- Muse returns short video clips (the gateway documents a short-clip video endpoint);
+  a long documentary needs many clips plus narration, timeline assembly, audio mixing
+  and quality control.
+- Session cookies are highly sensitive. Use a separate Muse account for testing if
+  possible. Never send cookies to ChatGPT, commit them, paste them into logs, or store
+  them in workflow artifacts.
+- Use this only if permitted by Muse's terms and your account rules.
 
-## Architecture
+## GitHub Actions secrets
 
-1. An always-on host runs the third-party `muse2api` gateway with its browser/CDP driver.
-2. The user manually imports their own Muse browser session into that gateway's local
-   admin dashboard/API. **Never send session cookies to ChatGPT or commit them to GitHub.**
-3. The gateway is protected with HTTPS and a long random API key.
-4. GitHub Actions calls the gateway through `src/muse_video_client.py`.
-5. The generated clips are downloaded as workflow artifacts for review.
-6. Only after the clip workflow is proven stable should the full daily production and
-   YouTube publishing workflows be enabled.
+Open Repository → Settings → Secrets and variables → Actions → New repository secret.
 
-## Required GitHub Actions secrets
+Add:
 
-Add these under Repository → Settings → Secrets and variables → Actions:
+1. `MUSE_COOKIES_JSON`: JSON object containing your own Muse browser cookies. The
+   gateway currently requires at least `hatch_sess` and
+   `hatch_native_auth_device`; include the other Muse cookies exported from your own
+   logged-in browser if present.
+2. `MUSE2API_API_KEY`: a long random secret string used only to protect the temporary
+   gateway API.
 
-- `MUSE2API_BASE_URL`: HTTPS base URL of your own gateway, e.g. `https://muse-gateway.example.com`
-- `MUSE2API_API_KEY`: gateway API key (not your Muse password or cookie)
-
-Do not add Muse cookies, browser profile folders, or passwords to GitHub Secrets.
+Do not use your Muse password. Do not paste cookies into a GitHub issue, commit, or
+ChatGPT message. A browser session cookie can grant access to your account; rotate or
+revoke the session if it is exposed.
 
 ## First test
 
-Run **Muse browser gateway smoke test** from Actions. It generates one 10-second 16:9
-test clip and saves it as an artifact. A successful GitHub job only proves the gateway
-connection and one clip download; it does not prove long-form editing or YouTube upload.
+Run **Actions → Muse browser gateway smoke test → Run workflow**. It builds the pinned
+muse2api Docker image, starts Chromium in the temporary runner, imports the cookie JSON
+from GitHub Secrets, generates one 10-second test clip and saves it as an artifact.
 
-## Still required before daily publishing
+A successful job proves only that one test clip was generated and downloaded. It does
+not prove that a complete long documentary, daily schedule, audio mix or YouTube upload
+is ready.
 
-- Deploy and secure the always-on gateway host.
-- Manually import a Muse session on that host.
-- Complete a successful test clip.
-- Build and validate the multi-clip timeline, narration timing, logo-free output and
-  audio overlap checks.
-- Configure YouTube OAuth credentials and test an unlisted upload before public
-  scheduling.
+## Current implementation boundary
 
-Public auto-publishing stays disabled until those checks are complete.
+- Added: gateway client, temporary-runner workflow and setup guide.
+- Not yet implemented: daily topic scheduler, 2–3-documentary batch production, full
+  Muse multi-clip rendering, narration timeline assembly, final logo/audio QC, YouTube
+  OAuth upload and public scheduling.
+- Public publishing stays disabled until private/unlisted upload tests and all QC checks
+  succeed.
+- Free-tier quotas and GitHub-hosted runner availability/limits are not guaranteed.
+
+## Session refresh
+
+The browser session may expire. If the workflow reports authentication failure, export
+a fresh cookie set from your own Muse browser and replace the
+`MUSE_COOKIES_JSON` repository secret. Never put the raw cookies into workflow logs.
