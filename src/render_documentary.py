@@ -13,18 +13,18 @@ FONT = "/usr/share/fonts/truetype/noto/NotoSansBengali-Regular.ttf"
 # Non-NOAA material. Every source is separately credited in output/CREDITS.txt.
 SOURCES = {
     "ifremer_vent.mp4": "https://image.ifremer.fr/data/00701/81313/hd/33753.mp4",
-    "challenger.jpg": "https://commons.wikimedia.org/wiki/Special:FilePath/In_Submersible_Limiting_Factor_during_Challenger_Deep_Dive_-_Dr_Dawn_Wright_and_Pilot_Victor_Vescovo_071222.jpg",
+    "challenger_submersible.jpg": "https://commons.wikimedia.org/wiki/Special:FilePath/In_Submersible_Limiting_Factor_during_Challenger_Deep_Dive_-_Dr_Dawn_Wright_and_Pilot_Victor_Vescovo_071222.jpg",
+    "challenger_wall.jpg": "https://commons.wikimedia.org/wiki/Special:FilePath/Challenger_Deep_Dive_071222_by_V_Vescovo_in_DSV_Limiting_Factor_-_Southern_Wall_of_Western_Pool.jpg",
     "ridge.png": "https://commons.wikimedia.org/wiki/Special:FilePath/Mid-ocean_ridge.png",
-    "auv.webm": "https://commons.wikimedia.org/wiki/Special:FilePath/Autonomous_Underwater_Vehicle_(AUV)_in_the_Flinders_Australian_Marine_Park.webm",
 }
 
 SCENES = [
     {"kind": "graphic", "title": "সমুদ্রের অজানা গভীরতা", "sub": "পৃথিবীর নিচে আরেক পৃথিবী"},
-    {"kind": "image", "asset": "challenger.jpg", "title": "সূর্যালোকহীন এক জগৎ", "sub": "অন্ধকারেও টিকে আছে প্রাণ"},
-    {"kind": "image", "asset": "challenger.jpg", "title": "মারিয়ানা খাদ", "sub": "চ্যালেঞ্জার ডিপ | প্রশান্ত মহাসাগর"},
+    {"kind": "image", "asset": "challenger_wall.jpg", "title": "সূর্যালোকহীন এক জগৎ", "sub": "গভীর সমুদ্রের তলদেশ | বাস্তব দৃশ্য"},
+    {"kind": "image", "asset": "challenger_submersible.jpg", "title": "মারিয়ানা খাদ", "sub": "চ্যালেঞ্জার ডিপ | প্রশান্ত মহাসাগর"},
     {"kind": "image", "asset": "ridge.png", "title": "মিড-ওশেনিক রিজ", "sub": "প্রায় ৬৫,০০০ কিলোমিটার দীর্ঘ"},
     {"kind": "video", "asset": "ifremer_vent.mp4", "title": "হাইড্রোথার্মাল ভেন্ট", "sub": "অন্ধকারে জীবনের অন্য রসায়ন"},
-    {"kind": "video", "asset": "auv.webm", "title": "গভীর সমুদ্র অনুসন্ধান", "sub": "SONAR | AUV | সমুদ্রতল ম্যাপিং"},
+    {"kind": "sonar", "title": "গভীর সমুদ্র অনুসন্ধান", "sub": "SONAR | AUV | সমুদ্রতল ম্যাপিং"},
     {"kind": "graphic", "title": "সমুদ্রের রহস্য এখনো বাকি", "sub": "অন্বেষণ চলছে"},
 ]
 
@@ -82,7 +82,13 @@ def render_scene(index, scene, audio):
         "x=82:y=h-112:alpha='min(t/1.0,1)'"
     )
 
-    if scene["kind"] == "video":
+    if scene["kind"] == "sonar":
+        cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i", f"color=c=#061d2c:s={W}x{H}:r={FPS}:d={seconds:.3f}", "-i", str(audio),
+               "-t", f"{seconds:.3f}", "-vf",
+               f"drawgrid=width=80:height=80:thickness=1:color=0x1a5264@0.65,drawbox=x=0:y=mod(t*95\\,720):w=1280:h=3:color=0x55E5FF@0.85:t=fill,drawbox=x=0:y=620:w=1280:h=100:color=0x0b3a4c@0.55:t=fill,{draw}",
+               "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+               "-c:a", "aac", "-b:a", "160k", "-shortest", "-pix_fmt", "yuv420p", str(target)]
+    elif scene["kind"] == "video":
         source = ASSETS / scene["asset"]
         cmd = ["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(source), "-i", str(audio),
                "-t", f"{seconds:.3f}", "-vf",
