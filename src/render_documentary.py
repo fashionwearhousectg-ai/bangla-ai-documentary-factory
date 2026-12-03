@@ -276,7 +276,7 @@ def main():
     run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy",str(joined)])
     total=duration(joined)
     OUT.parent.mkdir(parents=True,exist_ok=True)
-    run(["ffmpeg","-y","-i",str(joined),"-f","lavfi","-i",f"anoisesrc=color=pink:amplitude=0.012:sample_rate=48000:duration={total:.3f}","-filter_complex","[1:a]lowpass=f=180,volume=0.12[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=3[a]","-map","0:v:0","-map","[a]","-c:v","copy","-c:a","aac","-b:a","160k","-movflags","+faststart",str(OUT)])
+    run(["ffmpeg","-y","-i",str(joined),"-f","lavfi","-i",f"anoisesrc=color=pink:amplitude=0.012:sample_rate=48000:duration={total:.3f}","-filter_complex","[0:a]loudnorm=I=-16:TP=-1.5:LRA=11[voice];[1:a]lowpass=f=180,volume=0.035[bg];[voice][bg]amix=inputs=2:duration=first:dropout_transition=3:weights=1 0.12:normalize=0,alimiter=limit=0.95[a]","-map","0:v:0","-map","[a]","-c:v","copy","-c:a","aac","-b:a","160k","-movflags","+faststart",str(OUT)])
     (ROOT/"output"/"CREDITS.txt").write_text("Visuals: scene-specific clips generated with Muse AI and composited with Bengali typography.\\nMuse AI clips are generated content and should not be represented as verified expedition footage.\\nNarration: Bengali text-to-speech generated with Edge TTS.\\n",encoding="utf-8")
     print(f"VIDEO READY: {OUT} | {OUT.stat().st_size} bytes | {total:.1f}s")
 
