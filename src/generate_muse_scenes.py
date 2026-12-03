@@ -23,28 +23,27 @@ def build_safe_prompt(scene):
     title = str(scene.get("title", "Historical documentary scene"))
     visual = str(scene.get("visual_prompt", ""))
     if RISKY_VISUAL_TERMS.search(title + " " + visual):
+        safe_title = RISKY_VISUAL_TERMS.sub("historical chapter", title)
         print(
-            "MUSE_SAFE_VISUAL_FALLBACK: replacing potentially graphic scene "
-            f"with a non-violent historical treatment ({title})",
+            "MUSE_SAFE_VISUAL_FALLBACK: using archival and peaceful imagery "
+            f"for scene ({safe_title})",
             flush=True,
         )
         return (
-            "Create a respectful, historically grounded, non-violent "
-            "documentary visual about an important historical period. "
-            "Show period-accurate archival photographs, old newspapers and "
-            "documents, historical maps, landscapes, architecture, cultural "
-            "locations, memorials, and ordinary civilians in daily life. "
-            "Use cinematic photorealistic documentary footage, natural "
-            "camera movement, professional lighting, 16:9. Do not depict "
-            "combat, weapons, firing, explosions, injuries, blood, corpses, "
-            "or physical harm. No text, captions, logos, or watermark."
+            f"Create a respectful historical documentary scene illustrating "
+            f"{safe_title}. Show era-accurate archival photographs, old "
+            "newspapers and documents, historical maps, landscapes, "
+            "architecture, cultural landmarks, memorials, and everyday "
+            "civilian life from the relevant period. Use cinematic "
+            "photorealistic documentary footage, natural camera movement, "
+            "professional lighting, 16:9, peaceful reflective tone. "
+            "No text, captions, logos, or watermark."
         )
     return (
         visual
         + " Cinematic photorealistic documentary footage, natural realistic "
-        "motion, professional lighting, 16:9. Non-graphic, non-violent "
-        "historical treatment; no combat, weapons, injuries, blood, or "
-        "physical harm. No text, captions, logos, or watermark."
+        "motion, professional lighting, 16:9, peaceful reflective tone. "
+        "No text, captions, logos, or watermark."
     )
 
 
