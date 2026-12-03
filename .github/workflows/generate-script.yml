@@ -1,0 +1,60 @@
+name: Generate Bangla documentary script
+
+on:
+  workflow_dispatch:
+    inputs:
+      content_type:
+        description: "Choose video format"
+        required: true
+        type: choice
+        options:
+          - long
+          - short
+        default: long
+      category:
+        description: "Choose documentary category"
+        required: true
+        type: choice
+        options:
+          - "রহস্যময় পৃথিবী"
+          - "প্রযুক্তি ও আবিষ্কার"
+          - "ইতিহাস ও সভ্যতা"
+          - "বিজ্ঞান ও মহাবিশ্ব"
+          - "পৃথিবীর বিস্ময়"
+          - "অজানা তথ্য ও রহস্য"
+        default: "রহস্যময় পৃথিবী"
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Generate script
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash
+        run: |
+          python src/generate_script.py \
+            --type "${{ inputs.content_type }}" \
+            --category "${{ inputs.category }}"
+
+      - name: Save generated script as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bangla-documentary-script
+          path: output/scripts/*.md
+          if-no-files-found: error
+          retention-days: 7
