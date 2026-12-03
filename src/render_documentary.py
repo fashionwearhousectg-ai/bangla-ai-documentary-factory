@@ -12,15 +12,8 @@ W, H, FPS = 1280, 720, 10
 FONT_PATH = "/usr/share/fonts/truetype/noto/NotoSansBengali-Regular.ttf"
 FONT_BOLD_PATH = "/usr/share/fonts/truetype/noto/NotoSansBengali-Bold.ttf"
 
-SCENES = [
-    {"theme":"opening","title":"সমুদ্রের অজানা গভীরতা","sub":"পৃথিবীর নিচে আরেক পৃথিবী","fact":"পৃথিবীর ৭১% পৃষ্ঠ জলভাগ"},
-    {"theme":"dark","title":"সূর্যালোকহীন এক জগৎ","sub":"অন্ধকারেও টিকে আছে প্রাণ","fact":"গভীর সমুদ্রে সূর্যের আলো পৌঁছায় না"},
-    {"theme":"trench","title":"মারিয়ানা খাদ","sub":"চ্যালেঞ্জার ডিপ | প্রশান্ত মহাসাগর","fact":"গভীরতা প্রায় ১০,৯৩৫ মিটার"},
-    {"theme":"ridge","title":"সমুদ্রের নিচে পর্বতমালা","sub":"মিড-ওশেনিক রিজ সিস্টেম","fact":"দৈর্ঘ্য প্রায় ৬৫,০০০ কিলোমিটার"},
-    {"theme":"vent","title":"অন্ধকারে জীবনের উৎস","sub":"হাইড্রোথার্মাল ভেন্ট","fact":"আবিষ্কার: ১৯৭৭ | কেমোসিন্থেসিস"},
-    {"theme":"sonar","title":"সমুদ্রতল মানচিত্রায়ন","sub":"SONAR | AUV | গভীর সমুদ্র অনুসন্ধান","fact":"পানির নিচে GPS কাজ করে না"},
-    {"theme":"ending","title":"সমুদ্রের রহস্য এখনো বাকি","sub":"অন্বেষণ চলছে","fact":"আমাদের গ্রহের অনেকটাই এখনো অজানা"},
-]
+SCENES = []
+
 
 FONT = ImageFont.truetype(FONT_PATH, 42)
 FONT_SMALL = ImageFont.truetype(FONT_PATH, 25)
@@ -264,6 +257,14 @@ def render_scene(index,scene,audio):
     return target
 
 def main():
+    global SCENES
+    plan_path=ROOT / "output" / "documentary.json"
+    if not plan_path.exists():
+        raise SystemExit("Missing output/documentary.json. Generate the daily topic and script first.")
+    import json
+    plan=json.loads(plan_path.read_text(encoding="utf-8"))
+    themes=["opening","dark","trench","ridge","vent","sonar","ending"]
+    SCENES=[{"theme":themes[i],"title":item["title"],"sub":item["subtitle"],"fact":item["fact"]} for i,item in enumerate(plan["scenes"])]
     WORK.mkdir(parents=True,exist_ok=True)
     scenes=[]
     for i,scene in enumerate(SCENES,1):
