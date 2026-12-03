@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: daily-documentary-\${{ github.run_id }}
+  group: daily-documentary-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -30,15 +30,15 @@ jobs:
 
       - name: Validate required secrets
         env:
-          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
-          MUSE_COOKIES_JSON: \${{ secrets.MUSE_COOKIES_JSON }}
-          MUSE2API_API_KEY: \${{ secrets.MUSE2API_API_KEY }}
-          YOUTUBE_CLIENT_SECRET_JSON: \${{ secrets.YOUTUBE_CLIENT_SECRET_JSON }}
-          YOUTUBE_REFRESH_TOKEN: \${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MUSE_COOKIES_JSON: ${{ secrets.MUSE_COOKIES_JSON }}
+          MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
+          YOUTUBE_CLIENT_SECRET_JSON: ${{ secrets.YOUTUBE_CLIENT_SECRET_JSON }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
         run: |
           missing=0
           for name in GEMINI_API_KEY MUSE_COOKIES_JSON MUSE2API_API_KEY YOUTUBE_CLIENT_SECRET_JSON YOUTUBE_REFRESH_TOKEN; do
-            if [ -z "$\${!name}" ]; then echo "::error::Missing required Actions secret: $name"; missing=1; fi
+            if [ -z "${!name}" ]; then echo "::error::Missing required Actions secret: $name"; missing=1; fi
           done
           test "$missing" -eq 0
 
@@ -51,10 +51,10 @@ jobs:
 
       - name: Generate a unique topic and full Bangla script
         env:
-          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          if [ "\${{ github.event_name }}" = "workflow_dispatch" ]; then
-            python src/generate_daily_documentary.py --slot "\${{ inputs.slot }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python src/generate_daily_documentary.py --slot "${{ inputs.slot }}"
           else
             python src/generate_daily_documentary.py --slot auto
           fi
@@ -97,7 +97,7 @@ jobs:
 
       - name: Start temporary Muse gateway
         env:
-          MUSE2API_API_KEY: \${{ secrets.MUSE2API_API_KEY }}
+          MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
         run: |
           docker run -d --name muse2api \
             -p 127.0.0.1:18610:18610 \
@@ -118,8 +118,8 @@ jobs:
 
       - name: Import Muse session securely
         env:
-          MUSE2API_API_KEY: \${{ secrets.MUSE2API_API_KEY }}
-          MUSE_COOKIES_JSON: \${{ secrets.MUSE_COOKIES_JSON }}
+          MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
+          MUSE_COOKIES_JSON: ${{ secrets.MUSE_COOKIES_JSON }}
         run: |
           python - <<'PY'
           import json, os, requests
@@ -140,7 +140,7 @@ jobs:
       - name: Generate seven topic-specific Muse visuals
         env:
           MUSE2API_BASE_URL: http://127.0.0.1:18610
-          MUSE2API_API_KEY: \${{ secrets.MUSE2API_API_KEY }}
+          MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
         run: python src/generate_muse_scenes.py
 
       - name: Render complete documentary
@@ -164,8 +164,8 @@ jobs:
 
       - name: Upload directly to YouTube as PUBLIC
         env:
-          YOUTUBE_CLIENT_SECRET_JSON: \${{ secrets.YOUTUBE_CLIENT_SECRET_JSON }}
-          YOUTUBE_REFRESH_TOKEN: \${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_CLIENT_SECRET_JSON: ${{ secrets.YOUTUBE_CLIENT_SECRET_JSON }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           YOUTUBE_PRIVACY_STATUS: public
           YOUTUBE_VIDEO: output/first-documentary.mp4
         run: python src/upload_youtube.py
@@ -173,7 +173,7 @@ jobs:
       - name: Save video and topic metadata
         uses: actions/upload-artifact@v4
         with:
-          name: documentary-\${{ github.run_id }}
+          name: documentary-${{ github.run_id }}
           path: |
             output/first-documentary.mp4
             output/documentary.json
