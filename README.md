@@ -23,4 +23,12 @@ A cloud-run workflow for producing Bangla documentary videos.
 - Free-tier quotas and scheduled runner availability are not guaranteed.
 
 ## Current status
-Initial repository setup. Automated rendering and publishing are not enabled yet.
+- First documentary renderer now uses seven narration-aligned scene segments.
+- Bengali motion typography is timed to each paragraph.
+- Visual sources for the first documentary are curated from Ifremer and Wikimedia Commons; NOAA footage is excluded.
+- The renderer creates original sonar graphics and an original low-level ambient bed.
+- Daily topic/script/voice/video generation and public auto-upload are not yet fully configured.
+- YouTube and Facebook publishing require the user's platform OAuth credentials and page permissions; keep publishing disabled until those are securely configured and private test uploads succeed.
+
+## Revised first-documentary render
+Run the "Render scene-matched Bangla documentary" workflow manually from GitHub Actions, or use the matching render job in "Validate project setup". The result is saved as the artifact "first-documentary-scene-matched".
