@@ -1,0 +1,33 @@
+name: Generate Bangla voiceover sample
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  voiceover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Edge TTS
+        run: python -m pip install edge-tts
+
+      - name: Generate Bangla male voice sample
+        run: python src/generate_voiceover.py
+
+      - name: Save audio as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bangla-male-voiceover-sample
+          path: output/audio/voiceover-sample.mp3
+          if-no-files-found: error
+          retention-days: 7
