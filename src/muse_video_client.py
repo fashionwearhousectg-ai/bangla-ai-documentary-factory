@@ -47,32 +47,71 @@ def main() -> int:
     ready = session.get(api_url(base, "/readyz"), timeout=20)
     ready.raise_for_status()
 
-    response = session.post(
-        api_url(base, "/v1/videos"),
-        json={"prompt": args.prompt, "duration": args.duration, "size": args.size},
-        timeout=60,
-    )
-    response.raise_for_status()
-    task = response.json()
-    task_id = task.get("id")
-    if not task_id:
-        raise RuntimeError(f"Gateway did not return a task id: {task}")
-
-    deadline = time.monotonic() + args.timeout
+    deadline_seconds = args.timeout
     result = None
-    while time.monotonic() < deadline:
-        poll = session.get(api_url(base, f"/v1/videos/{task_id}"), timeout=30)
-        poll.raise_for_status()
-        result = poll.json()
-        status = str(result.get("status", "")).lower()
-        print(f"Muse task {task_id}: {status}", flush=True)
-        if status in {"completed", "succeeded", "success", "done"}:
+    task_id = None
+    # Muse occasionally marks an upstream task failed with "upstream replied
+    # with text only" instead of returning a video. Retry the whole generation
+    # request with bounded backoff; never treat text as a video artifact.
+    for generation_attempt in range(1, 4):
+        response = session.post(
+            api_url(base, "/v1/videos"),
+            json={"prompt": args.prompt, "duration": args.duration, "size": args.size},
+            timeout=60,
+        )
+        response.raise_for_status()
+        try:
+            task = response.json()
+        except ValueError as exc:
+            excerpt = response.text[:500]
+            if generation_attempt < 3:
+                delay = 20 * generation_attempt
+                print(f"MUSE_SUBMIT_RETRY: non-JSON upstream response; waiting {delay}s (attempt {generation_attempt}/3): {excerpt}", flush=True)
+                time.sleep(delay)
+                continue
+            raise RuntimeError(f"Muse gateway returned non-JSON response after 3 attempts: {excerpt}") from exc
+        task_id = task.get("id")
+        if not task_id:
+            raise RuntimeError(f"Gateway did not return a task id: {task}")
+
+        deadline = time.monotonic() + deadline_seconds
+        result = None
+        retry_generation = False
+        while time.monotonic() < deadline:
+            poll = session.get(api_url(base, f"/v1/videos/{task_id}"), timeout=30)
+            poll.raise_for_status()
+            try:
+                result = poll.json()
+            except ValueError as exc:
+                raise RuntimeError(f"Muse task status endpoint returned non-JSON content: {poll.text[:500]}") from exc
+            status = str(result.get("status", "")).lower()
+            print(f"Muse task {task_id}: {status}", flush=True)
+            if status in {"completed", "succeeded", "success", "done"}:
+                break
+            if status in {"failed", "error", "cancelled", "interrupted"}:
+                error_text = str(result.get("error", "")).lower()
+                if "upstream replied with text only" in error_text and generation_attempt < 3:
+                    delay = 30 * generation_attempt
+                    print(f"MUSE_UPSTREAM_TEXT_ONLY_RETRY: waiting {delay}s before a fresh generation request (attempt {generation_attempt}/3)", flush=True)
+                    time.sleep(delay)
+                    retry_generation = True
+                    break
+                raise RuntimeError(f"Muse generation failed: {result}")
+            time.sleep(10)
+        else:
+            if generation_attempt < 3:
+                delay = 30 * generation_attempt
+                print(f"MUSE_GENERATION_TIMEOUT_RETRY: waiting {delay}s before a fresh request (attempt {generation_attempt}/3)", flush=True)
+                time.sleep(delay)
+                continue
+            raise TimeoutError(f"Muse task {task_id} did not finish within {deadline_seconds}s")
+
+        if retry_generation:
+            continue
+        if str((result or {}).get("status", "")).lower() in {"completed", "succeeded", "success", "done"}:
             break
-        if status in {"failed", "error", "cancelled", "interrupted"}:
-            raise RuntimeError(f"Muse generation failed: {result}")
-        time.sleep(10)
     else:
-        raise TimeoutError(f"Muse task {task_id} did not finish within {args.timeout}s")
+        raise RuntimeError("Muse generation failed after 3 fresh attempts.")
 
     # muse2api returns the media link inside result.url (not at the task top level).
     media_url = result.get("url") or result.get("video_url")
