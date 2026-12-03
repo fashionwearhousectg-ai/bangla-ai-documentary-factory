@@ -37,10 +37,12 @@ jobs:
         env:
           MUSE2API_BASE_URL: ${{ secrets.MUSE2API_BASE_URL }}
           MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
+          MUSE_TEST_PROMPT: ${{ inputs.prompt }}
+          MUSE_TEST_DURATION: ${{ inputs.duration }}
         run: |
           python src/muse_video_client.py \
-            --prompt "${{ inputs.prompt }}" \
-            --duration "${{ inputs.duration }}" \
+            --prompt "$MUSE_TEST_PROMPT" \
+            --duration "$MUSE_TEST_DURATION" \
             --size "16:9" \
             --output output/muse-test.mp4
 
