@@ -44,8 +44,22 @@ jobs:
           ref: e316a463756422d078cd30e493306ed86247e3a9
           path: .gateway-src
 
+      - name: Enable Chromium's setuid sandbox in the gateway image
+        run: |
+          # Debian splits Chromium's privileged sandbox helper into its own package.
+          # Install it rather than disabling Chromium's sandbox at launch.
+          sed -i 's/chromium fonts-wqy-zenhei ca-certificates/chromium chromium-sandbox fonts-wqy-zenhei ca-certificates/' .gateway-src/Dockerfile
+          grep -q 'chromium chromium-sandbox' .gateway-src/Dockerfile
+
       - name: Build unofficial browser gateway
-        run: docker build -t muse2api-browser .gateway-src
+        run: |
+          docker build -t muse2api-browser .gateway-src
+          docker run --rm --entrypoint /bin/sh muse2api-browser -c '
+            test -x /usr/lib/chromium/chrome-sandbox &&
+            stat -c "Chromium sandbox helper: %U:%G mode %a" /usr/lib/chromium/chrome-sandbox &&
+            test "$(stat -c %u /usr/lib/chromium/chrome-sandbox)" = "0" &&
+            test "$(stat -c %a /usr/lib/chromium/chrome-sandbox)" = "4755"
+          '
 
       - name: Start browser gateway
         env:
