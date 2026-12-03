@@ -50,11 +50,66 @@ JSON ছাড়া কিছু দেবে না। schema:
 প্রতিটি scene narration সম্পূর্ণ মৌলিক হবে, ৭টি দৃশ্যের মধ্যে যৌক্তিক ধারাবাহিকতা থাকবে। প্রথম দৃশ্যে শক্তিশালী hook, শেষ দৃশ্যে meaningful conclusion ও দর্শককে subscribe করার স্বাভাবিক আহ্বান থাকবে।
 """
     prompt = prompt.replace("__DAY__", day).replace("__SLOT__", str(slot_hour)).replace("__CATEGORY__", category).replace("__SEED__", seed)
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    # Discover models available to this exact API key instead of assuming a
+    # fixed model alias. Only select models that advertise generateContent.
+    models_url = "https://generativelanguage.googleapis.com/v1beta/models"
+    models_response = requests.get(models_url, params={"key": api_key}, timeout=60)
+    models_response.raise_for_status()
+    available = models_response.json().get("models", [])
+    supported = [
+        m for m in available
+        if "generateContent" in m.get("supportedGenerationMethods", [])
+        and m.get("name", "").startswith("models/")
+    ]
+    preference = [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-2.0-flash-lite",
+        "gemini-1.5-flash",
+    ]
+    def model_rank(model):
+        name = model["name"].removeprefix("models/")
+        for rank, preferred in enumerate(preference):
+            if name == preferred or name.startswith(preferred + "-"):
+                return rank
+        return len(preference) + 1
+    supported.sort(key=model_rank)
+    if not supported:
+        names = [m.get("name", "unknown") for m in available]
+        raise SystemExit(
+            "Gemini API key has no model advertising generateContent. "
+            f"Models returned by GET /v1beta/models: {names}"
+        )
+    selected = supported[0]["name"]
+    print(f"GEMINI_MODEL_SELECTED: {selected}")
+    url = f"https://generativelanguage.googleapis.com/v1beta/{selected}:generateContent"
     response = requests.post(url, params={"key": api_key}, json={
         "contents":[{"parts":[{"text":prompt}]}],
         "generationConfig":{"responseMimeType":"application/json","temperature":0.85}
     }, timeout=180)
+    if response.status_code == 404:
+        # Some API projects expose model listing but reject a specific model
+        # operation. Retry other listed generateContent-capable models.
+        failures = [f"{selected}: HTTP 404"]
+        for candidate in supported[1:]:
+            candidate_name = candidate["name"]
+            retry_url = f"https://generativelanguage.googleapis.com/v1beta/{candidate_name}:generateContent"
+            retry = requests.post(retry_url, params={"key": api_key}, json={
+                "contents":[{"parts":[{"text":prompt}]}],
+                "generationConfig":{"responseMimeType":"application/json","temperature":0.85}
+            }, timeout=180)
+            if retry.ok:
+                response = retry
+                selected = candidate_name
+                print(f"GEMINI_MODEL_FALLBACK_SELECTED: {selected}")
+                break
+            failures.append(f"{candidate_name}: HTTP {retry.status_code}")
+        else:
+            raise SystemExit(
+                "No model returned by GET /v1beta/models accepted generateContent. "
+                + "; ".join(failures)
+            )
     response.raise_for_status()
     payload=response.json()
     try:
