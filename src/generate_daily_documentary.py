@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Create one unique, researched-style Bangla documentary plan for a scheduled slot."""
-import argparse, json, os, re
+import argparse, json, os, re, time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -92,47 +92,69 @@ JSON ছাড়া কিছু দেবে না। schema:
             "Audio/TTS models are intentionally excluded because this step must create JSON script text. "
             f"Models returned by GET /v1beta/models: {names}"
         )
-    selected = supported[0]["name"]
-    print(f"GEMINI_MODEL_SELECTED: {selected}")
-    url = f"https://generativelanguage.googleapis.com/v1beta/{selected}:generateContent"
-    response = requests.post(url, params={"key": api_key}, json={
-        "contents":[{"parts":[{"text":prompt}]}],
-        "generationConfig":{"responseMimeType":"application/json","temperature":0.85}
-    }, timeout=180)
-    if response.status_code == 404:
-        # Some API projects expose model listing but reject a specific model
-        # operation. Retry other listed generateContent-capable models.
-        failures = [f"{selected}: HTTP 404"]
-        for candidate in supported[1:]:
-            candidate_name = candidate["name"]
-            retry_url = f"https://generativelanguage.googleapis.com/v1beta/{candidate_name}:generateContent"
-            retry = requests.post(retry_url, params={"key": api_key}, json={
-                "contents":[{"parts":[{"text":prompt}]}],
-                "generationConfig":{"responseMimeType":"application/json","temperature":0.85}
-            }, timeout=180)
-            if retry.ok:
-                response = retry
-                selected = candidate_name
-                print(f"GEMINI_MODEL_FALLBACK_SELECTED: {selected}")
+    transient_statuses = {429, 500, 502, 503, 504}
+    response = None
+    selected = None
+    failures = []
+    # Retry temporary Google capacity/rate-limit errors, then move to the
+    # next available text model. This prevents a brief 503 from killing a run.
+    for candidate in supported:
+        candidate_name = candidate["name"]
+        retry_url = f"https://generativelanguage.googleapis.com/v1beta/{candidate_name}:generateContent"
+        for attempt in range(1, 5):
+            try:
+                attempt_response = requests.post(retry_url, params={"key": api_key}, json={
+                    "contents":[{"parts":[{"text":prompt}]}],
+                    "generationConfig":{"responseMimeType":"application/json","temperature":0.85}
+                }, timeout=180)
+            except requests.RequestException as exc:
+                failures.append(f"{candidate_name}: network error on attempt {attempt}: {exc}")
+                if attempt < 4:
+                    delay = min(15 * (2 ** (attempt - 1)), 90)
+                    print(f"GEMINI_RETRY: {candidate_name} network error; waiting {delay}s (attempt {attempt}/4)")
+                    time.sleep(delay)
+                    continue
                 break
-            failures.append(f"{candidate_name}: HTTP {retry.status_code}")
-        else:
-            raise SystemExit(
-                "No model returned by GET /v1beta/models accepted generateContent. "
-                + "; ".join(failures)
-            )
-    if not response.ok:
-        # Include Google's validation message in the Actions log, never the API key.
-        try:
-            error_detail = response.json().get("error", {})
-            error_message = error_detail.get("message", response.text[:2000])
-            error_status = error_detail.get("status", "UNKNOWN")
-        except Exception:
-            error_message = response.text[:2000]
-            error_status = "UNKNOWN"
+
+            if attempt_response.ok:
+                response = attempt_response
+                selected = candidate_name
+                if attempt == 1:
+                    print(f"GEMINI_MODEL_SELECTED: {selected}")
+                else:
+                    print(f"GEMINI_MODEL_RECOVERED_AFTER_RETRY: {selected} (attempt {attempt}/4)")
+                break
+
+            status = attempt_response.status_code
+            try:
+                detail = attempt_response.json().get("error", {}).get("message", attempt_response.text[:1000])
+            except Exception:
+                detail = attempt_response.text[:1000]
+            failures.append(f"{candidate_name}: HTTP {status}: {detail}")
+            if status in transient_statuses and attempt < 4:
+                retry_after = attempt_response.headers.get("Retry-After", "")
+                try:
+                    delay = min(max(int(retry_after), 1), 120) if retry_after else min(15 * (2 ** (attempt - 1)), 90)
+                except ValueError:
+                    delay = min(15 * (2 ** (attempt - 1)), 90)
+                print(f"GEMINI_RETRY: {candidate_name} returned HTTP {status}; waiting {delay}s (attempt {attempt}/4)")
+                time.sleep(delay)
+                continue
+
+            # A non-transient error (or the final retry) moves to another
+            # compatible text model, if one is available.
+            print(f"GEMINI_MODEL_FALLBACK: {candidate_name} returned HTTP {status}; trying next text model")
+            break
+
+        if response is not None:
+            break
+
+    if response is None:
+        tail = "; ".join(failures[-12:])
         raise SystemExit(
-            f"Gemini text generation failed: HTTP {response.status_code} "
-            f"({error_status}) using {selected}. Google response: {error_message}"
+            "Gemini text generation failed on all compatible models after retries. "
+            "Temporary 429/500/502/503/504 errors were retried with exponential backoff. "
+            + tail
         )
     payload=response.json()
     try:
