@@ -1,0 +1,35 @@
+name: Fetch licensed OOI documentary footage
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/fetch_ooi_footage.py"
+      - ".github/workflows/fetch-ooi-footage.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-footage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install downloader dependencies
+        run: python -m pip install --upgrade pip requests beautifulsoup4
+      - name: Download OOI archive footage and attribution manifest
+        run: python src/fetch_ooi_footage.py
+      - name: Save footage bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ooi-documentary-footage
+          path: assets/footage/
+          if-no-files-found: error
+          retention-days: 7
