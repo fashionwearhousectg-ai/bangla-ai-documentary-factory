@@ -34,6 +34,9 @@ jobs:
             exit 1
           fi
 
+      - name: Install HTTP client
+        run: python -m pip install requests
+
       - name: Check out pinned unofficial Muse gateway
         uses: actions/checkout@v4
         with:
@@ -70,7 +73,6 @@ jobs:
             sleep 3
           done
           curl --fail http://127.0.0.1:18610/healthz
-          curl --fail http://127.0.0.1:18610/readyz
 
       - name: Import Muse browser session securely
         env:
@@ -91,9 +93,7 @@ jobs:
           response.raise_for_status()
           print("Muse browser session imported for this temporary runner.")
           PY
-
-      - name: Install HTTP client
-        run: python -m pip install requests
+          curl --fail http://127.0.0.1:18610/readyz
 
       - name: Generate one Muse test clip
         env:
