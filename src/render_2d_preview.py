@@ -127,7 +127,7 @@ def draw_scene(frame, w, h, duration, fontfile):
     elif p < .58:
         # Ocean cross-section: surface above, dark zones below
         d.rectangle((0,int(h*.23),w,h), fill=(3,37,65,255))
-        d.rectangle((0,int(h*.23),w,int(h*.30), fill=(13,112,151,255))
+        d.rectangle((0,int(h*.23),w,int(h*.30)), fill=(13,112,151,255))
         for i in range(9):
             yy=int(h*.24+i*8)
             d.arc((-100+int(t*30)%120,yy,w+100,yy+55),180,355,fill=(110,210,220,95),width=3)
