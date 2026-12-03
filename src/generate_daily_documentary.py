@@ -24,13 +24,13 @@ def main():
     day = args.date or now.strftime("%Y-%m-%d")
     slot_hour = SLOT_HOURS[slot]
     category = CATEGORIES[(now.timetuple().tm_yday + slot_hour // 5) % len(CATEGORIES)]
-    seed = f"{day}-slot-{slot_hour}"
+    seed = f"__DAY__-slot-__SLOT__"
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise SystemExit("Missing GEMINI_API_KEY repository secret. Add a Gemini API key in GitHub Actions Secrets.")
-    prompt = f"""
+    prompt = """
 তুমি একজন অভিজ্ঞ বাংলা ডকুমেন্টারি গবেষক, চিত্রনাট্যকার ও ভিডিও পরিচালক।
-তারিখ: {day}; প্রকাশের স্লট: বাংলাদেশ সময় {slot_hour}:00; বিষয়শ্রেণি: {category}; unique seed: {seed}।
+তারিখ: __DAY__; প্রকাশের স্লট: বাংলাদেশ সময় __SLOT__:00; বিষয়শ্রেণি: __CATEGORY__; unique seed: __SEED__।
 এই দিনের এই স্লটের জন্য সম্পূর্ণ নতুন, তথ্যসমৃদ্ধ, দর্শক ধরে রাখে এমন একটি ৮-১০ মিনিটের বাংলা ডকুমেন্টারি তৈরি করো।
 একই দিনের অন্য স্লটের সঙ্গে বিষয় যেন একেবারেই আলাদা হয়। নির্দিষ্ট, সংকীর্ণ ও কৌতূহলোদ্দীপক একটি বিষয় বেছে নাও।
 অতিরঞ্জিত/ভুয়া তথ্য নয়; অনিশ্চিত তথ্যকে নিশ্চিতভাবে বলবে না। বাংলা হবে স্বাভাবিক, প্রাঞ্জল, প্রফেশনাল ভয়েসওভারের উপযোগী।
@@ -41,7 +41,7 @@ JSON ছাড়া কিছু দেবে না। schema:
 "title":"বাংলা শিরোনাম (৯০ অক্ষরের মধ্যে)",
 "description":"বাংলায় ২-৩ অনুচ্ছেদের ইউটিউব বর্ণনা",
 "hashtags":["#বাংলা_তথ্যচিত্র","#বিজ্ঞান"],
-"category":"{category}",
+"category":"__CATEGORY__",
 "topic":"নির্দিষ্ট বিষয়",
 "scenes":[
  {"title":"ছোট বাংলা দৃশ্য শিরোনাম","subtitle":"সংক্ষিপ্ত উপশিরোনাম","fact":"সংক্ষিপ্ত তথ্য","narration":"১৪০-১৮০ শব্দের বাংলা ভয়েসওভার","visual_prompt":"ইংরেজি ভিডিও জেনারেশন prompt"}
@@ -49,6 +49,7 @@ JSON ছাড়া কিছু দেবে না। schema:
 }
 প্রতিটি scene narration সম্পূর্ণ মৌলিক হবে, ৭টি দৃশ্যের মধ্যে যৌক্তিক ধারাবাহিকতা থাকবে। প্রথম দৃশ্যে শক্তিশালী hook, শেষ দৃশ্যে meaningful conclusion ও দর্শককে subscribe করার স্বাভাবিক আহ্বান থাকবে।
 """
+    prompt = prompt.replace("__DAY__", day).replace("__SLOT__", str(slot_hour)).replace("__CATEGORY__", category).replace("__SEED__", seed)
     url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
     response = requests.post(url, params={"key": api_key}, json={
         "contents":[{"parts":[{"text":prompt}]}],
@@ -77,7 +78,7 @@ JSON ছাড়া কিছু দেবে না। schema:
     Path("output").mkdir(exist_ok=True)
     Path("output/documentary.json").write_text(json.dumps(doc,ensure_ascii=False,indent=2),encoding="utf-8")
     Path("output/voiceover.txt").write_text("\n\n".join(s["narration"] for s in scenes),encoding="utf-8")
-    print(f"TOPIC_READY: {doc.get('topic')} | {word_count} words | {len(scenes)} scenes | slot {slot_hour}:00 BD")
+    print(f"TOPIC_READY: {doc.get('topic')} | {word_count} words | {len(scenes)} scenes | slot __SLOT__:00 BD")
     print(f"TITLE: {doc.get('title')}")
 if __name__=="__main__":
     main()
