@@ -2,6 +2,14 @@ name: Build first Bangla documentary with Muse AI
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-first-documentary.yml"
+      - "src/generate_muse_scenes.py"
+      - "src/render_documentary.py"
+      - "src/generate_scene_voiceovers.py"
+      - "input/first-documentary-voiceover.txt"
 
 permissions:
   contents: read
