@@ -74,16 +74,17 @@ def main() -> int:
     else:
         raise TimeoutError(f"Muse task {task_id} did not finish within {args.timeout}s")
 
+    # muse2api returns the media link inside result.url (not at the task top level).
     media_url = result.get("url") or result.get("video_url")
+    for container_key in ("result", "data"):
+        container = result.get(container_key)
+        if not media_url and isinstance(container, dict):
+            media_url = container.get("url") or container.get("video_url")
     if not media_url:
-        data = result.get("data")
-        if isinstance(data, dict):
-            media_url = data.get("url") or data.get("video_url")
-    if not media_url:
-        raise RuntimeError(f"Completed task has no media URL: {result}")
+        raise RuntimeError(f"Completed task has no media URL in known response fields: {result}")
 
-    # Absolute media URLs are returned by the gateway; relative paths stay on the gateway.
-    download_url = media_url if media_url.startswith("https://") else api_url(base, media_url)
+    # Preserve absolute gateway URLs (including the temporary localhost URL).
+    download_url = urljoin(base.rstrip("/") + "/", media_url)
     video = session.get(download_url, timeout=180, stream=True)
     video.raise_for_status()
     output = Path(args.output)
