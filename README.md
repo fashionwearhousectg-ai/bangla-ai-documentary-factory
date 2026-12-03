@@ -3,9 +3,11 @@
 A cloud-run workflow for producing Bangla documentary videos.
 
 ## Publishing plan
-- 1 long documentary per day (target: 6–10 minutes)
-- 1 short video per day (target: 45–60 seconds)
-- Intended destinations: YouTube and a Facebook Page
+- Three separate full-length Bangla documentaries every day (target: 8–10 minutes each)
+- Three distinct topics per day; a fresh script, narration and seven scene-specific Muse visuals for every slot
+- Bangladesh publishing slots: 10:00, 15:00 and 20:00 (GitHub cron UTC: 04:00, 09:00 and 14:00)
+- YouTube visibility: Public; each upload uses its generated title, description and hashtags
+- Intended destination currently automated: YouTube
 
 ## Content categories
 1. রহস্যময় পৃথিবী
@@ -23,12 +25,14 @@ A cloud-run workflow for producing Bangla documentary videos.
 - Free-tier quotas and scheduled runner availability are not guaranteed.
 
 ## Current status
-- First documentary renderer now uses seven narration-aligned scene segments.
-- Bengali motion typography is timed to each paragraph.
-- Visual sources for the first documentary are curated from Ifremer and Wikimedia Commons; NOAA footage is excluded.
-- The renderer creates original sonar graphics and an original low-level ambient bed.
-- Daily topic/script/voice/video generation and public auto-upload are not yet fully configured.
-- YouTube and Facebook publishing require the user's platform OAuth credentials and page permissions; keep publishing disabled until those are securely configured and private test uploads succeed.
+- A scheduled workflow now generates three separate full-length documentaries per day at 10:00, 15:00 and 20:00 Bangladesh time.
+- Each run asks Gemini for a new topic, a seven-scene Bangla narration, scene-specific Muse visual prompts, and unique YouTube metadata.
+- Bengali narration is normalized for stronger, clearer loudness.
+- An original ambient instrumental bed is generated locally for each episode and mixed below the narration.
+- Each completed video is uploaded directly to YouTube with Public visibility.
+- Required repository Actions secrets: GEMINI_API_KEY, MUSE_COOKIES_JSON, MUSE2API_API_KEY, YOUTUBE_CLIENT_SECRET_JSON, YOUTUBE_REFRESH_TOKEN.
+- Scheduled generation depends on third-party Gemini/Muse quotas and GitHub Actions availability; exact minute delivery is not guaranteed.
+- Facebook publishing is not configured.
 
 ## Revised first-documentary render
 Run the "Render scene-matched Bangla documentary" workflow manually from GitHub Actions, or use the matching render job in "Validate project setup". The result is saved as the artifact "first-documentary-scene-matched".
