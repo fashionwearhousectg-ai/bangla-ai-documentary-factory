@@ -64,7 +64,8 @@ def main() -> None:
     if not api_key:
         raise SystemExit("GEMINI_API_KEY is missing. Add it as a GitHub Actions secret.")
 
-    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    # Google AI Studio reported that gemini-2.5-flash is unavailable to new users.
+    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
     client = genai.Client(api_key=api_key)
     response = client.models.generate_content(
         model=model,
