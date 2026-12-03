@@ -24,7 +24,7 @@ SEARCHES = {
     "geology": ["mid ocean ridge", "underwater volcano", "seafloor geology"],
 }
 VIDEO_EXT = (".mp4", ".m4v", ".mov", ".webm")
-MAX_CLIPS_PER_CATEGORY = 5
+MAX_CLIPS_PER_CATEGORY = 5  # keep the free cloud run bounded
 MAX_BYTES = 180 * 1024 * 1024
 
 def get(url):
