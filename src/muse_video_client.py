@@ -35,8 +35,8 @@ def main() -> int:
             "Deploy the browser gateway first and add these GitHub Actions secrets."
         )
 
-    if not base.startswith("https://"):
-        raise SystemExit("MUSE2API_BASE_URL must use HTTPS.")
+    if not (base.startswith("https://") or base.startswith("http://127.0.0.1:") or base.startswith("http://localhost:")):
+        raise SystemExit("MUSE2API_BASE_URL must use HTTPS (HTTP is allowed only for localhost in the temporary runner).")
     if not 1 <= args.duration <= 10:
         raise SystemExit("Muse clip duration must be between 1 and 10 seconds.")
 
