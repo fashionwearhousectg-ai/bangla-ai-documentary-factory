@@ -316,6 +316,7 @@ def probe_duration(path):
     return float(out.strip())
 
 def main():
+    global W, H, FONT
     ap=argparse.ArgumentParser()
     ap.add_argument("--audio-dir",default="output/audio/scenes")
     ap.add_argument("--output",default="output/documentary-2d/full-documentary-2d.mp4")
@@ -323,7 +324,6 @@ def main():
     ap.add_argument("--width",type=int,default=W)
     ap.add_argument("--height",type=int,default=H)
     args=ap.parse_args()
-    global W,H,FONT
     W,H=args.width,args.height
     FONT=get_font_file()
     audio_dir=Path(args.audio_dir)
