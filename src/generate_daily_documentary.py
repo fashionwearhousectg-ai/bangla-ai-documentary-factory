@@ -69,7 +69,7 @@ JSON ছাড়া কিছু দেবে না। schema:
             if not isinstance(scene.get(key),str) or len(scene[key].strip())<10:
                 raise SystemExit(f"Scene {i} missing valid {key}")
     word_count=sum(len(re.findall(r"\S+", s["narration"])) for s in scenes)
-    if word_count < 900:
+    if word_count < 1000:
         raise SystemExit(f"Script too short ({word_count} words); refusing short documentary.")
     doc["date"]=day
     doc["slot"]=slot_hour
