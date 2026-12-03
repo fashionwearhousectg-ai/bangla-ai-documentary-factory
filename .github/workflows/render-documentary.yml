@@ -1,7 +1,14 @@
-name: Render first Bangla documentary video
+name: Render scene-matched Bangla documentary
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/render_documentary.py"
+      - "src/generate_scene_voiceovers.py"
+      - "input/first-documentary-voiceover.txt"
+      - ".github/workflows/render-documentary.yml"
 
 permissions:
   contents: read
@@ -9,7 +16,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -19,30 +26,30 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install FFmpeg
+      - name: Install FFmpeg and Bengali fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg fonts-noto-core
 
       - name: Install Edge TTS
-        run: python -m pip install edge-tts
+        run: python -m pip install --upgrade pip edge-tts
 
-      - name: Generate Bengali voiceover
+      - name: Generate scene-by-scene Bengali narration
         run: |
-          python src/generate_voiceover.py \
+          python src/generate_scene_voiceovers.py \
             --input input/first-documentary-voiceover.txt \
-            --output output/audio/first-documentary-voiceover.mp3 \
+            --output-dir output/audio/scenes \
             --voice bn-BD-PradeepNeural \
             --rate=-8% \
             --pitch=-5Hz
 
-      - name: Download footage and render documentary
+      - name: Render matched scenes with motion typography
         run: python src/render_documentary.py
 
-      - name: Save finished video
+      - name: Save finished documentary
         uses: actions/upload-artifact@v4
         with:
-          name: first-documentary-video
+          name: first-documentary-scene-matched
           path: |
             output/first-documentary.mp4
             output/CREDITS.txt
