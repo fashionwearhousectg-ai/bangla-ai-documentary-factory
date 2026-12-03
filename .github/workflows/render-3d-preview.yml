@@ -1,0 +1,52 @@
+name: Render free 3D documentary preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/render_3d_preview.py"
+      - ".github/workflows/render-3d-preview.yml"
+      - "input/first-documentary-voiceover.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  render-3d-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Blender, FFmpeg and Bengali fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg fonts-noto-core
+
+      - name: Generate first scene narration
+        run: |
+          python3 -m pip install --user --break-system-packages edge-tts
+          mkdir -p output/audio/scenes output/3d-preview
+          python3 src/generate_scene_voiceovers.py --input input/first-documentary-voiceover.txt --output-dir output/audio/scenes --voice bn-BD-PradeepNeural --rate=-8% --pitch=-5Hz
+
+      - name: Render animated 3D scene
+        run: |
+          AUDIO=output/audio/scenes/scene-01.mp3
+          DURATION=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$AUDIO")
+          blender -b --python src/render_3d_preview.py -- --duration "$DURATION"
+          ffmpeg -y -framerate 24 -i output/3d-preview/frames/frame_%04d.png -c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p output/3d-preview/visual.mp4
+          ffmpeg -y -i output/3d-preview/visual.mp4 -i "$AUDIO" -filter_complex "[0:v]drawbox=x=0:y=ih-112:w=iw:h=112:color=0x03121ddd:t=fill,drawtext=fontfile=/usr/share/fonts/truetype/noto/NotoSansBengali-Regular.ttf:text='সমুদ্রের অজানা গভীরতা':fontcolor=white:fontsize=34:x=52:y=h-92,drawtext=fontfile=/usr/share/fonts/truetype/noto/NotoSansBengali-Regular.ttf:text='একটি 3D ডকুমেন্টারি ভিজ্যুয়ালাইজেশন':fontcolor=0x9bd9e8:fontsize=20:x=54:y=h-48[v]" -map "[v]" -map 1:a:0 -shortest -c:v libx264 -preset veryfast -crf 20 -c:a aac -b:a 160k -movflags +faststart output/3d-preview/first-scene-3d-preview.mp4
+
+      - name: Verify video output
+        run: |
+          test -s output/3d-preview/first-scene-3d-preview.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 output/3d-preview/first-scene-3d-preview.mp4
+
+      - name: Upload 3D preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: bangla-documentary-3d-preview
+          path: output/3d-preview/first-scene-3d-preview.mp4
+          retention-days: 7
