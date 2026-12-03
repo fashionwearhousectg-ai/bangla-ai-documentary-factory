@@ -1,0 +1,63 @@
+name: Render free 2D documentary preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/render_2d_preview.py"
+      - ".github/workflows/render-2d-preview.yml"
+      - "input/first-documentary-voiceover.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  render-2d-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg, Bengali fonts and Python packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          python -m pip install --upgrade pip
+          python -m pip install Pillow edge-tts
+
+      - name: Generate Bengali narration
+        run: |
+          mkdir -p output/audio/scenes output/2d-preview
+          python src/generate_scene_voiceovers.py \
+            --input input/first-documentary-voiceover.txt \
+            --output-dir output/audio/scenes \
+            --voice bn-BD-PradeepNeural \
+            --rate=-8% \
+            --pitch=-5Hz
+
+      - name: Render animated 2D scene and sync narration
+        run: |
+          python src/render_2d_preview.py \
+            --audio output/audio/scenes/scene-01.mp3 \
+            --output output/2d-preview/first-scene-2d-preview.mp4 \
+            --fps 24 --width 1280 --height 720
+
+      - name: Verify output
+        run: |
+          test -s output/2d-preview/first-scene-2d-preview.mp4
+          ffprobe -v error -show_entries format=duration,size \
+            -of default=noprint_wrappers=1 output/2d-preview/first-scene-2d-preview.mp4
+
+      - name: Upload 2D preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: bangla-documentary-2d-preview
+          path: output/2d-preview/first-scene-2d-preview.mp4
+          retention-days: 7
