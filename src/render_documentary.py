@@ -277,7 +277,7 @@ def main():
     total=duration(joined)
     OUT.parent.mkdir(parents=True,exist_ok=True)
     run(["ffmpeg","-y","-i",str(joined),"-f","lavfi","-i",f"anoisesrc=color=pink:amplitude=0.012:sample_rate=48000:duration={total:.3f}","-filter_complex","[1:a]lowpass=f=180,volume=0.12[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=3[a]","-map","0:v:0","-map","[a]","-c:v","copy","-c:a","aac","-b:a","160k","-movflags","+faststart",str(OUT)])
-    (ROOT/"output"/"CREDITS.txt").write_text("Visuals: original animated illustrative scenes generated locally.\\nNo third-party stock footage, logos, or watermarks are used.\\nTrench, ridge, vent and submersible scenes are explanatory illustrations, not authentic expedition footage.\\n",encoding="utf-8")
+    (ROOT/"output"/"CREDITS.txt").write_text("Visuals: scene-specific clips generated with Muse AI and composited with Bengali typography.\\nMuse AI clips are generated content and should not be represented as verified expedition footage.\\nNarration: Bengali text-to-speech generated with Edge TTS.\\n",encoding="utf-8")
     print(f"VIDEO READY: {OUT} | {OUT.stat().st_size} bytes | {total:.1f}s")
 
 if __name__=="__main__":
