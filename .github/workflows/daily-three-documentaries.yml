@@ -68,7 +68,10 @@ jobs:
             --rate=-5% \
             --pitch=-2Hz
 
-      - name: Create original ambient instrumental music\n        run: python src/generate_ambient_music.py\n\n      - name: Checkout pinned Muse browser gateway
+      - name: Create original ambient instrumental music
+        run: python src/generate_ambient_music.py
+
+      - name: Checkout pinned Muse browser gateway
         uses: actions/checkout@v4
         with:
           repository: www222fff/muse2api
