@@ -50,8 +50,8 @@ jobs:
           from pathlib import Path
           path = Path(".gateway-src/src/muse2api/drivers/browser/chromium.py")
           source = path.read_text()
-          old = '''                  if hasattr(os, "geteuid") and os.geteuid() == 0:
-                      args.insert(1, "--no-sandbox")
+          old = '''        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            args.insert(1, "--no-sandbox")
           '''
           new = '''                  # GitHub-hosted Actions Docker containers do not permit Chromium's
                   # user/PID namespace sandbox. This gateway runs only in this
