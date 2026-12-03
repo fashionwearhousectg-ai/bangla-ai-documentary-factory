@@ -169,7 +169,7 @@ JSON ছাড়া কিছু দেবে না। schema:
         for key in ("title","subtitle","fact","narration","visual_prompt"):
             if not isinstance(scene.get(key),str) or len(scene[key].strip())<10:
                 raise SystemExit(f"Scene {i} missing valid {key}")
-    word_count=sum(len(re.findall(r"\\S+", s["narration"])) for s in scenes)
+    word_count=sum(len(re.findall(r"\S+", s["narration"])) for s in scenes)
     # Expand undersized scripts before rejecting the run. Preserve topic and
     # scene structure; ask Gemini to enrich narration, not add filler.
     for expansion_attempt in range(1, 4):
@@ -216,7 +216,7 @@ JSON ছাড়া কিছু দেবে না; schema অপরিবর্
                 break
             doc = repaired_doc
             scenes = doc["scenes"]
-            word_count = sum(len(re.findall(r"\\S+", s["narration"])) for s in scenes)
+            word_count = sum(len(re.findall(r"\S+", s["narration"])) for s in scenes)
             print(f"SCRIPT_EXPANSION_RESULT: {word_count} words")
         except Exception as exc:
             print(f"SCRIPT_EXPANSION_PARSE_ERROR: {exc}")
