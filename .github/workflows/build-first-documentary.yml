@@ -138,7 +138,7 @@ jobs:
         env:
           YOUTUBE_CLIENT_SECRET_JSON: ${{ secrets.YOUTUBE_CLIENT_SECRET_JSON }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          YOUTUBE_PRIVACY_STATUS: unlisted
+          YOUTUBE_PRIVACY_STATUS: public
           YOUTUBE_VIDEO: output/first-documentary.mp4
         run: python src/upload_youtube.py
 
