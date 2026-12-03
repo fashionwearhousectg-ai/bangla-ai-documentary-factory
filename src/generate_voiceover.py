@@ -1,21 +1,26 @@
 import argparse
+import asyncio
 from pathlib import Path
 
 import edge_tts
 
 
 async def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--input", default="input/voiceover_sample.txt")
-    parser.add_argument("--output", default="output/audio/voiceover-sample.mp3")
+    parser = argparse.ArgumentParser(description="Create a Bengali documentary voiceover.")
+    parser.add_argument("--input", default="input/first-documentary-voiceover.txt")
+    parser.add_argument("--output", default="output/audio/first-documentary-voiceover.mp3")
     parser.add_argument("--voice", default="bn-BD-PradeepNeural")
     parser.add_argument("--rate", default="-8%")
-    parser.add_argument("--pitch", default="-3Hz")
+    parser.add_argument("--pitch", default="-5Hz")
     args = parser.parse_args()
 
-    text = Path(args.input).read_text(encoding="utf-8").strip()
+    source = Path(args.input)
+    if not source.exists():
+        raise SystemExit(f"Voiceover text not found: {source}")
+
+    text = source.read_text(encoding="utf-8").strip()
     if not text:
-        raise SystemExit("Voiceover input is empty.")
+        raise SystemExit("Voiceover text is empty.")
 
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -30,9 +35,8 @@ async def main() -> None:
     if not output.exists() or output.stat().st_size < 1000:
         raise SystemExit("TTS did not produce a valid audio file.")
 
-    print(f"Voiceover saved: {output} ({output.stat().st_size} bytes)")
+    print(f"Voiceover saved to {output} ({output.stat().st_size} bytes)")
 
 
 if __name__ == "__main__":
-    import asyncio
     asyncio.run(main())
