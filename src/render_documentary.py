@@ -1,118 +1,154 @@
-import math
-import os
-import struct
 import subprocess
 import urllib.request
-import wave
 from pathlib import Path
 
 ROOT = Path(".")
 ASSETS = ROOT / "assets" / "first-documentary"
+AUDIO = ROOT / "output" / "audio" / "scenes"
 WORK = ROOT / "output" / "video-work"
 OUT = ROOT / "output" / "first-documentary.mp4"
+W, H, FPS = 1280, 720, 24
+FONT = "/usr/share/fonts/truetype/noto/NotoSansBengali-Regular.ttf"
 
-SOURCES = [
-    ("hydrothermal-vents.mp4", "https://oceanexplorer.noaa.gov/wp-content/uploads/2019/06/0501-hydrothermal-vents-640x360-1.mp4"),
-    ("below-two-miles.mp4", "https://oceanexplorer.noaa.gov/wp-content/uploads/2021/11/dive06-below-two-miles-640x360-1.mp4"),
-    ("deep-ocean-challenges.mp4", "https://oceanexplorer.noaa.gov/wp-content/uploads/2023/05/challenges-exploration-720x480-1.mp4"),
+# Non-NOAA material. Every source is separately credited in output/CREDITS.txt.
+SOURCES = {
+    "ifremer_vent.mp4": "https://image.ifremer.fr/data/00701/81313/hd/33753.mp4",
+    "challenger.jpg": "https://commons.wikimedia.org/wiki/Special:FilePath/In_Submersible_Limiting_Factor_during_Challenger_Deep_Dive_-_Dr_Dawn_Wright_and_Pilot_Victor_Vescovo_071222.jpg",
+    "ridge.png": "https://commons.wikimedia.org/wiki/Special:FilePath/Mid-ocean_ridge.png",
+    "auv.webm": "https://commons.wikimedia.org/wiki/Special:FilePath/Autonomous_Underwater_Vehicle_(AUV)_in_the_Flinders_Australian_Marine_Park.webm",
+}
+
+SCENES = [
+    {"kind": "graphic", "title": "সমুদ্রের অজানা গভীরতা", "sub": "পৃথিবীর নিচে আরেক পৃথিবী"},
+    {"kind": "image", "asset": "challenger.jpg", "title": "সূর্যালোকহীন এক জগৎ", "sub": "অন্ধকারেও টিকে আছে প্রাণ"},
+    {"kind": "image", "asset": "challenger.jpg", "title": "মারিয়ানা খাদ", "sub": "চ্যালেঞ্জার ডিপ | প্রশান্ত মহাসাগর"},
+    {"kind": "image", "asset": "ridge.png", "title": "মিড-ওশেনিক রিজ", "sub": "প্রায় ৬৫,০০০ কিলোমিটার দীর্ঘ"},
+    {"kind": "video", "asset": "ifremer_vent.mp4", "title": "হাইড্রোথার্মাল ভেন্ট", "sub": "অন্ধকারে জীবনের অন্য রসায়ন"},
+    {"kind": "video", "asset": "auv.webm", "title": "গভীর সমুদ্র অনুসন্ধান", "sub": "SONAR | AUV | সমুদ্রতল ম্যাপিং"},
+    {"kind": "graphic", "title": "সমুদ্রের রহস্য এখনো বাকি", "sub": "অন্বেষণ চলছে"},
 ]
 
-def run(command):
-    print("Running:", " ".join(str(x) for x in command))
-    subprocess.run(command, check=True)
+def run(cmd):
+    print("RUN:", " ".join(str(x) for x in cmd))
+    subprocess.run(cmd, check=True)
 
-def download(url, destination):
-    if destination.exists() and destination.stat().st_size > 100_000:
-        print(f"Using cached {destination}")
+def download(url, path):
+    if path.exists() and path.stat().st_size > 50_000:
+        print("Using cached", path)
         return
-    request = urllib.request.Request(url, headers={"User-Agent": "BanglaDocumentaryFactory/1.0"})
-    with urllib.request.urlopen(request, timeout=90) as response, destination.open("wb") as output:
+    request = urllib.request.Request(url, headers={"User-Agent": "BanglaDocumentaryFactory/1.0 (educational documentary)"})
+    with urllib.request.urlopen(request, timeout=120) as response, path.open("wb") as out:
         while True:
             chunk = response.read(1024 * 1024)
             if not chunk:
                 break
-            output.write(chunk)
-    if destination.stat().st_size < 100_000:
-        raise RuntimeError(f"Downloaded file looks too small: {destination}")
+            out.write(chunk)
+    if path.stat().st_size < 50_000:
+        raise RuntimeError(f"Asset download too small: {path}")
 
-def make_ambient(path, seconds=600, sample_rate=24000):
-    # Original, generated low-volume ambient pad; no third-party music is used.
-    with wave.open(str(path), "wb") as wav:
-        wav.setnchannels(2)
-        wav.setsampwidth(2)
-        wav.setframerate(sample_rate)
-        batch = []
-        for i in range(seconds * sample_rate):
-            t = i / sample_rate
-            swell = 0.55 + 0.45 * math.sin(2 * math.pi * 0.035 * t)
-            sample = (
-                0.10 * math.sin(2 * math.pi * 55.0 * t)
-                + 0.055 * math.sin(2 * math.pi * 82.41 * t + 0.2)
-                + 0.035 * math.sin(2 * math.pi * 110.0 * t + 0.5)
-            ) * swell
-            fade = min(1.0, t / 4.0, max(0.0, (seconds - t) / 5.0))
-            value = int(max(-1.0, min(1.0, sample * fade)) * 32767)
-            batch.append(struct.pack("<hh", value, value))
-            if len(batch) >= 12000:
-                wav.writeframes(b"".join(batch))
-                batch = []
-        if batch:
-            wav.writeframes(b"".join(batch))
+def duration(path):
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        check=True, capture_output=True, text=True,
+    )
+    return float(result.stdout.strip())
+
+def make_graphic(path, index):
+    # Original deep-ocean background artwork, generated locally (no stock watermark).
+    base = "#041827" if index == 0 else "#071b2c"
+    run(["ffmpeg", "-y", "-f", "lavfi", "-i", f"color=c={base}:s={W}x{H}:d=1",
+         "-vf", "noise=alls=8:allf=t,drawbox=x=0:y=470:w=1280:h=250:color=#020b14@0.35:t=fill",
+         "-frames:v", "1", str(path)])
+
+def escaped(path):
+    return str(path.resolve()).replace("\\", "\\\\").replace(":", "\\:")
+
+def render_scene(index, scene, audio):
+    target = WORK / f"scene-{index:02d}.mp4"
+    seconds = duration(audio)
+    title_file = WORK / f"title-{index:02d}.txt"
+    sub_file = WORK / f"sub-{index:02d}.txt"
+    title_file.write_text(scene["title"], encoding="utf-8")
+    sub_file.write_text(scene["sub"], encoding="utf-8")
+
+    draw = (
+        f"drawtext=fontfile={FONT}:textfile={escaped(title_file)}:reload=0:"
+        "fontsize=58:fontcolor=white:borderw=2:bordercolor=black@0.65:"
+        "shadowcolor=black@0.65:shadowx=2:shadowy=3:"
+        "x=78:y=h-190-18*(1-min(t/0.7\\,1)):"
+        "alpha='min(t/0.7,1)'"
+        f",drawtext=fontfile={FONT}:textfile={escaped(sub_file)}:reload=0:"
+        "fontsize=30:fontcolor=0xB9E8F5:borderw=1:bordercolor=black@0.5:"
+        "x=82:y=h-112:alpha='min(t/1.0,1)'"
+    )
+
+    if scene["kind"] == "video":
+        source = ASSETS / scene["asset"]
+        cmd = ["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(source), "-i", str(audio),
+               "-t", f"{seconds:.3f}", "-vf",
+               f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,{draw}",
+               "-r", str(FPS), "-map", "0:v:0", "-map", "1:a:0",
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+               "-c:a", "aac", "-b:a", "160k", "-shortest", "-pix_fmt", "yuv420p", str(target)]
+    elif scene["kind"] == "image":
+        source = ASSETS / scene["asset"]
+        cmd = ["ffmpeg", "-y", "-loop", "1", "-i", str(source), "-i", str(audio),
+               "-t", f"{seconds:.3f}", "-vf",
+               f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},zoompan=z='min(zoom+0.00035,1.08)':d=1:s={W}x{H}:fps={FPS},setsar=1,{draw}",
+               "-map", "0:v:0", "-map", "1:a:0",
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+               "-c:a", "aac", "-b:a", "160k", "-shortest", "-pix_fmt", "yuv420p", str(target)]
+    else:
+        background = WORK / f"background-{index:02d}.mp4"
+        make_graphic(background, index)
+        cmd = ["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(background), "-i", str(audio),
+               "-t", f"{seconds:.3f}", "-vf", draw,
+               "-map", "0:v:0", "-map", "1:a:0",
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+               "-c:a", "aac", "-b:a", "160k", "-shortest", "-pix_fmt", "yuv420p", str(target)]
+    run(cmd)
+    print(f"Scene {index} complete: {seconds:.2f}s")
+    return target
 
 def main():
-    voice = ROOT / "output" / "audio" / "first-documentary-voiceover.mp3"
-    if not voice.exists():
-        raise SystemExit("Voiceover MP3 not found. Generate the voiceover first.")
-
     ASSETS.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(parents=True, exist_ok=True)
-    normalized = []
+    for filename, url in SOURCES.items():
+        download(url, ASSETS / filename)
 
-    for index, (filename, url) in enumerate(SOURCES, start=1):
-        source = ASSETS / filename
-        download(url, source)
-        target = WORK / f"clip-{index:02d}.mp4"
-        run([
-            "ffmpeg", "-y", "-i", str(source), "-an",
-            "-vf", "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=24,format=yuv420p",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "25",
-            "-movflags", "+faststart", str(target)
-        ])
-        normalized.append(target)
+    scenes = []
+    for index, scene in enumerate(SCENES, start=1):
+        audio = AUDIO / f"scene-{index:02d}.mp3"
+        if not audio.exists():
+            raise SystemExit(f"Missing scene voiceover: {audio}")
+        scenes.append(render_scene(index, scene, audio))
 
-    concat_file = WORK / "clips.txt"
-    concat_file.write_text("".join(f"file '{p.resolve().as_posix()}'\n" for p in normalized), encoding="utf-8")
-    sequence = WORK / "sequence.mp4"
-    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", str(sequence)])
-
-    ambient = WORK / "original-ambient.wav"
-    make_ambient(ambient)
+    concat = WORK / "scenes.txt"
+    concat.write_text("".join(f"file '{p.resolve().as_posix()}'\n" for p in scenes), encoding="utf-8")
     OUT.parent.mkdir(parents=True, exist_ok=True)
+    joined = WORK / "joined.mp4"
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat), "-c", "copy", str(joined)])
+    total = duration(joined)
 
-    run([
-        "ffmpeg", "-y", "-stream_loop", "-1", "-i", str(sequence),
-        "-i", str(voice), "-i", str(ambient),
-        "-filter_complex", "[2:a]volume=0.12[bg];[1:a][bg]amix=inputs=2:duration=first:dropout_transition=3[a]",
-        "-map", "0:v:0", "-map", "[a]",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
-        "-c:a", "aac", "-b:a", "160k", "-shortest",
-        "-movflags", "+faststart", str(OUT)
-    ])
+    # Original, low-level atmospheric bed mixed underneath the narration.
+    run(["ffmpeg", "-y", "-i", str(joined), "-f", "lavfi", "-i",
+         f"anoisesrc=color=pink:amplitude=0.025:sample_rate=48000:duration={total:.3f}",
+         "-filter_complex", "[1:a]lowpass=f=180,volume=0.22[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=3[a]",
+         "-map", "0:v:0", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
+         "-movflags", "+faststart", str(OUT)])
 
     credits = ROOT / "output" / "CREDITS.txt"
     credits.write_text(
-        "Underwater footage credits (NOAA Ocean Exploration):\n"
-        "1. Hydrothermal Vent — 2016 Deepwater Exploration of the Marianas.\n"
-        "2. Below Two Miles — Windows to the Deep 2021.\n"
-        "3. Deep-Ocean Bites: Challenges of Deep-Sea Exploration — NOAA Ocean Exploration and National Marine Sanctuary Foundation.\n"
-        "Background music: original ambient audio generated by this project.\n"
-        "NOAA footage source pages:\n"
-        "https://oceanexplorer.noaa.gov/multimedia/edu-themes-vents-and-volcanoes-media-video-multimedia-hydrothermal/\n"
-        "https://oceanexplorer.noaa.gov/multimedia/okeanos-explorations-ex2107-gallery-media-dive06-below-two-miles/\n"
-        "https://oceanexplorer.noaa.gov/multimedia/edu-multimedia-resources-deep-ocean-bites-media-challenges-exploration/\n",
+        "Visual sources used in this documentary (NO NOAA footage):\n"
+        "1. Hydrothermal vent video: Ifremer, MoMARSAT 2018, https://image.ifremer.fr/data/00701/81313/hd/33753.mp4 — Creative Commons Attribution 4.0 International (CC BY 4.0). Cropped/re-edited.\n"
+        "2. Challenger Deep submersible photograph: Victor Vescovo, Wikimedia Commons, https://commons.wikimedia.org/wiki/File:In_Submersible_Limiting_Factor_during_Challenger_Deep_Dive_-_Dr_Dawn_Wright_and_Pilot_Victor_Vescovo_071222.jpg — CC0 1.0.\n"
+        "3. Mid-ocean ridge diagram: Jasmineforshaw, Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Mid-ocean_ridge.png — CC BY 4.0. Cropped/re-edited.\n"
+        "4. AUV footage: Australian Marine Parks Science Atlas, Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Autonomous_Underwater_Vehicle_(AUV)_in_the_Flinders_Australian_Marine_Park.webm — CC BY 3.0. Cropped/re-edited; original footage depicts a 90 m Flinders Marine Park survey, not the Mariana Trench.\n"
+        "Original backgrounds and motion typography generated by this project. Background ambience generated locally.\n"
+        "No NOAA footage, logos, or watermarks intentionally used.\n",
         encoding="utf-8"
     )
-    print(f"Video ready: {OUT} ({OUT.stat().st_size} bytes)")
+    print(f"VIDEO READY: {OUT} ({OUT.stat().st_size} bytes), duration {total:.1f}s")
 
 if __name__ == "__main__":
     main()
