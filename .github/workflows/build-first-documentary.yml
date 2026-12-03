@@ -9,6 +9,8 @@ on:
       - "src/generate_muse_scenes.py"
       - "src/render_documentary.py"
       - "src/generate_scene_voiceovers.py"
+      - "src/upload_youtube.py"
+      - "requirements.txt"
       - "input/first-documentary-voiceover.txt"
 
 permissions:
@@ -26,7 +28,7 @@ jobs:
       - name: Check out documentary factory
         uses: actions/checkout@v4
 
-      - name: Validate required secrets
+      - name: Validate required Muse secrets
         env:
           MUSE_COOKIES_JSON: ${{ secrets.MUSE_COOKIES_JSON }}
           MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
@@ -41,7 +43,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core
           python -m pip install --upgrade pip
-          python -m pip install requests edge-tts pillow
+          python -m pip install requests edge-tts pillow google-api-python-client google-auth-httplib2 google-auth-oauthlib
 
       - name: Generate scene-by-scene Bengali narration
         run: |
@@ -132,7 +134,15 @@ jobs:
       - name: Render complete documentary with narration and Bengali typography
         run: python src/render_documentary.py
 
-      - name: Upload documentary and source assets
+      - name: Upload video to YouTube as unlisted (when credentials are configured)
+        env:
+          YOUTUBE_CLIENT_SECRET_JSON: ${{ secrets.YOUTUBE_CLIENT_SECRET_JSON }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_PRIVACY_STATUS: unlisted
+          YOUTUBE_VIDEO: output/first-documentary.mp4
+        run: python src/upload_youtube.py
+
+      - name: Upload documentary and source assets to GitHub artifact
         uses: actions/upload-artifact@v4
         with:
           name: bangla-deep-ocean-documentary
