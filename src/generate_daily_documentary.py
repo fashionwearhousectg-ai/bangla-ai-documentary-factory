@@ -34,7 +34,7 @@ def main():
 এই দিনের এই স্লটের জন্য সম্পূর্ণ নতুন, তথ্যসমৃদ্ধ, দর্শক ধরে রাখে এমন একটি ৮-১০ মিনিটের বাংলা ডকুমেন্টারি তৈরি করো।
 একই দিনের অন্য স্লটের সঙ্গে বিষয় যেন একেবারেই আলাদা হয়। নির্দিষ্ট, সংকীর্ণ ও কৌতূহলোদ্দীপক একটি বিষয় বেছে নাও।
 অতিরঞ্জিত/ভুয়া তথ্য নয়; অনিশ্চিত তথ্যকে নিশ্চিতভাবে বলবে না। বাংলা হবে স্বাভাবিক, প্রাঞ্জল, প্রফেশনাল ভয়েসওভারের উপযোগী।
-মোট ৭টি দৃশ্য। প্রতিটি দৃশ্যের narration ১৪০-১৮০ বাংলা শব্দের হবে (মোট প্রায় ১০০০-১২০০ শব্দ)।
+মোট ৭টি দৃশ্য। প্রতিটি দৃশ্যের narration ১৭০-১৯০ বাংলা শব্দের হবে। ৭টি দৃশ্যে মোট ১২০০-১৩৩০ শব্দের পূর্ণাঙ্গ স্ক্রিপ্ট লিখবে। কোনো দৃশ্য সংক্ষিপ্ত করবে না; প্রতিটি দৃশ্যে প্রেক্ষাপট, ব্যাখ্যা, নির্দিষ্ট তথ্য, উদাহরণ ও পরবর্তী দৃশ্যে যাওয়ার সংযোগ থাকবে।
 প্রতিটি দৃশ্যের জন্য একটি ইংরেজি photorealistic cinematic video prompt দাও; prompt-এ camera movement, subject, lighting, documentary realism উল্লেখ করবে; কোনো text/logo/subtitle নয়।
 JSON ছাড়া কিছু দেবে না। schema:
 {
@@ -105,7 +105,7 @@ JSON ছাড়া কিছু দেবে না। schema:
             try:
                 attempt_response = requests.post(retry_url, params={"key": api_key}, json={
                     "contents":[{"parts":[{"text":prompt}]}],
-                    "generationConfig":{"responseMimeType":"application/json","temperature":0.85}
+                    "generationConfig":{"responseMimeType":"application/json","temperature":0.85,"maxOutputTokens":8192}
                 }, timeout=180)
             except requests.RequestException as exc:
                 failures.append(f"{candidate_name}: network error on attempt {attempt}: {exc}")
@@ -169,9 +169,60 @@ JSON ছাড়া কিছু দেবে না। schema:
         for key in ("title","subtitle","fact","narration","visual_prompt"):
             if not isinstance(scene.get(key),str) or len(scene[key].strip())<10:
                 raise SystemExit(f"Scene {i} missing valid {key}")
-    word_count=sum(len(re.findall(r"\S+", s["narration"])) for s in scenes)
+    word_count=sum(len(re.findall(r"\\S+", s["narration"])) for s in scenes)
+    # Expand undersized scripts before rejecting the run. Preserve topic and
+    # scene structure; ask Gemini to enrich narration, not add filler.
+    for expansion_attempt in range(1, 4):
+        if word_count >= 1100:
+            break
+        print(f"SCRIPT_EXPANSION_REQUIRED: {word_count} words; requesting fuller narration (attempt {expansion_attempt}/3)")
+        repair_prompt = """
+তুমি আগের ডকুমেন্টারির স্ক্রিপ্টের সম্পাদক। একই বিষয়, শিরোনাম, ৭টি দৃশ্য এবং তথ্যগত অবস্থান বজায় রেখে স্ক্রিপ্টটি সম্প্রসারণ করো।
+শুধু প্রতিটি দৃশ্যের narration দীর্ঘ ও সমৃদ্ধ করবে। প্রতিটি narration ১৭০-১৯০ বাংলা শব্দের হবে; মোট narration ১২০০-১৩৩০ শব্দের মধ্যে হবে।
+পুনরাবৃত্তি, filler বা অপ্রাসঙ্গিক কথা নয়। ব্যাখ্যা, প্রেক্ষাপট, উদাহরণ, কারণ-ফলাফল ও দৃশ্যান্তরের সংযোগ যোগ করো। যাচাইহীন নতুন তথ্য যোগ করবে না।
+title, description, hashtags, category, topic এবং প্রতিটি scene-এর title, subtitle, fact ও visual_prompt অপরিবর্তিত রাখবে।
+JSON ছাড়া কিছু দেবে না; schema অপরিবর্তিত রাখবে।
+বর্তমান স্ক্রিপ্ট:
+""" + json.dumps(doc, ensure_ascii=False)
+        repair_url = f"https://generativelanguage.googleapis.com/v1beta/{selected}:generateContent"
+        repaired = None
+        for repair_try in range(1, 4):
+            try:
+                rr = requests.post(repair_url, params={"key": api_key}, json={
+                    "contents":[{"parts":[{"text":repair_prompt}]}],
+                    "generationConfig":{"responseMimeType":"application/json","temperature":0.45,"maxOutputTokens":8192}
+                }, timeout=180)
+                if rr.ok:
+                    repaired = rr.json()
+                    break
+                if rr.status_code not in transient_statuses or repair_try == 3:
+                    print(f"SCRIPT_EXPANSION_API_ERROR: HTTP {rr.status_code}: {rr.text[:800]}")
+                    break
+                delay = min(15 * (2 ** (repair_try - 1)), 60)
+                print(f"SCRIPT_EXPANSION_RETRY: HTTP {rr.status_code}; waiting {delay}s")
+                time.sleep(delay)
+            except requests.RequestException as exc:
+                print(f"SCRIPT_EXPANSION_NETWORK_ERROR: {exc}")
+                if repair_try < 3:
+                    time.sleep(15 * repair_try)
+        if not repaired:
+            break
+        try:
+            repaired_text = repaired["candidates"][0]["content"]["parts"][0]["text"]
+            repaired_doc = json.loads(repaired_text)
+            repaired_scenes = repaired_doc.get("scenes", [])
+            if len(repaired_scenes) != 7 or any(not isinstance(x.get("narration"), str) for x in repaired_scenes):
+                print("SCRIPT_EXPANSION_INVALID: response did not contain seven valid scenes")
+                break
+            doc = repaired_doc
+            scenes = doc["scenes"]
+            word_count = sum(len(re.findall(r"\\S+", s["narration"])) for s in scenes)
+            print(f"SCRIPT_EXPANSION_RESULT: {word_count} words")
+        except Exception as exc:
+            print(f"SCRIPT_EXPANSION_PARSE_ERROR: {exc}")
+            break
     if word_count < 1000:
-        raise SystemExit(f"Script too short ({word_count} words); refusing short documentary.")
+        raise SystemExit(f"Script too short after 3 expansion attempts ({word_count} words); refusing short documentary.")
     doc["date"]=day
     doc["slot"]=slot_hour
     doc["word_count"]=word_count
