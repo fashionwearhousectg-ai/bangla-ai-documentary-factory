@@ -27,8 +27,8 @@ jobs:
             --input input/first-documentary-voiceover.txt \
             --output output/audio/first-documentary-voiceover.mp3 \
             --voice bn-BD-PradeepNeural \
-            --rate "-8%" \
-            --pitch "-5Hz"
+            --rate=-8% \
+            --pitch=-5Hz
 
       - name: Save voiceover as artifact
         uses: actions/upload-artifact@v4
