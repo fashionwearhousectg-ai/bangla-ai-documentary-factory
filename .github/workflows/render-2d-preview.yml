@@ -1,11 +1,12 @@
-name: Render free 2D documentary preview
+name: Render full 2D Bangla documentary
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - "src/render_2d_preview.py"
+      - "src/render_documentary_2d.py"
+      - "src/generate_scene_voiceovers.py"
       - ".github/workflows/render-2d-preview.yml"
       - "input/first-documentary-voiceover.txt"
 
@@ -13,9 +14,9 @@ permissions:
   contents: read
 
 jobs:
-  render-2d-preview:
+  render-full-documentary:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 180
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -28,13 +29,13 @@ jobs:
       - name: Install FFmpeg, Bengali fonts and Python packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core
+          sudo apt-get install -y ffmpeg fonts-noto-core fontconfig
           python -m pip install --upgrade pip
           python -m pip install Pillow edge-tts
 
-      - name: Generate Bengali narration
+      - name: Generate all seven Bengali narration scenes
         run: |
-          mkdir -p output/audio/scenes output/2d-preview
+          mkdir -p output/audio/scenes output/documentary-2d
           python src/generate_scene_voiceovers.py \
             --input input/first-documentary-voiceover.txt \
             --output-dir output/audio/scenes \
@@ -42,22 +43,24 @@ jobs:
             --rate=-8% \
             --pitch=-5Hz
 
-      - name: Render animated 2D scene and sync narration
+      - name: Render complete scene-matched 2D documentary
         run: |
-          python src/render_2d_preview.py \
-            --audio output/audio/scenes/scene-01.mp3 \
-            --output output/2d-preview/first-scene-2d-preview.mp4 \
-            --fps 24 --width 1280 --height 720
+          python src/render_documentary_2d.py \
+            --audio-dir output/audio/scenes \
+            --output output/documentary-2d/first-documentary-full-2d.mp4 \
+            --fps 20 --width 1280 --height 720
 
-      - name: Verify output
+      - name: Verify complete video and audio
         run: |
-          test -s output/2d-preview/first-scene-2d-preview.mp4
+          test -s output/documentary-2d/first-documentary-full-2d.mp4
           ffprobe -v error -show_entries format=duration,size \
-            -of default=noprint_wrappers=1 output/2d-preview/first-scene-2d-preview.mp4
+            -of default=noprint_wrappers=1 output/documentary-2d/first-documentary-full-2d.mp4
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name \
+            -of default=noprint_wrappers=1 output/documentary-2d/first-documentary-full-2d.mp4
 
-      - name: Upload 2D preview
+      - name: Upload complete documentary
         uses: actions/upload-artifact@v4
         with:
-          name: bangla-documentary-2d-preview
-          path: output/2d-preview/first-scene-2d-preview.mp4
+          name: bangla-first-documentary-full-2d
+          path: output/documentary-2d/first-documentary-full-2d.mp4
           retention-days: 7
