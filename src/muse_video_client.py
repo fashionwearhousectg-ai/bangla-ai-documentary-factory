@@ -90,12 +90,13 @@ def main() -> int:
                 break
             if status in {"failed", "error", "cancelled", "interrupted"}:
                 error_text = str(result.get("error", "")).lower()
-                if "upstream replied with text only" in error_text and generation_attempt < 3:
-                    delay = 30 * generation_attempt
-                    print(f"MUSE_UPSTREAM_TEXT_ONLY_RETRY: waiting {delay}s before a fresh generation request (attempt {generation_attempt}/3)", flush=True)
-                    time.sleep(delay)
-                    retry_generation = True
-                    break
+                if "upstream replied with text only" in error_text:
+                    raise RuntimeError(
+                        "Muse refused this visual prompt and returned text instead "
+                        "of a video. The same prompt will not be retried; check that "
+                        "the scene uses non-violent, non-graphic imagery. "
+                        f"Task details: {result}"
+                    )
                 raise RuntimeError(f"Muse generation failed: {result}")
             time.sleep(10)
         else:
