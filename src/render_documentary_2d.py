@@ -63,16 +63,15 @@ def rounded(d, box, radius, fill, outline=None, width=1):
     d.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=width)
 
 def bg(t, scene):
-    # Deep blue cinematic gradient with subtle scene-specific hue
+    # Efficient vertical gradient; avoids per-pixel Python loops on every frame.
     top = (3, 16, 35)
     bottom = (3, 43 + (scene % 3)*3, 63 + (scene % 2)*8)
-    im = Image.new("RGB",(W,H))
-    pix = im.load()
+    im = Image.new("RGB", (W, H), top)
+    d = ImageDraw.Draw(im)
     for y in range(H):
-        p=y/(H-1)
-        c=tuple(int(top[k]*(1-p)+bottom[k]*p) for k in range(3))
-        for x in range(W):
-            pix[x,y]=c
+        p = y / max(1, H - 1)
+        c = tuple(int(top[k] * (1-p) + bottom[k] * p) for k in range(3))
+        d.line((0, y, W, y), fill=c)
     return im.convert("RGBA")
 
 def particles(d,t,seed=22,count=70):
