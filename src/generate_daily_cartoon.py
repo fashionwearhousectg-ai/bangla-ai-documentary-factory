@@ -97,7 +97,7 @@ JSON ছাড়া কিছু দেবে না:
     doc=json.loads(raw)
     scenes=doc.get("scenes",[])
     if len(scenes)!=7: raise SystemExit(f"Expected 7 scenes, received {len(scenes)}")
-    words=sum(len(re.findall(r"\\S+",str(scene.get("narration","")))) for scene in scenes)
+    words=sum(len(re.findall(r"\S+",str(scene.get("narration","")))) for scene in scenes)
     # Automatically expand an under-length first draft before failing the publishing gate.
     if words < 1050:
         print(f"SHORT_DRAFT_REPAIR_REQUIRED words={words}; requesting expanded narration",flush=True)
@@ -105,7 +105,7 @@ JSON ছাড়া কিছু দেবে না:
             "নিচের JSON গল্পটি সম্পাদনা করে ঠিক ৭টি দৃশ্য বজায় রেখে প্রতিটি narration ১৭৫-১৯০ বাংলা শব্দে "
             "বিস্তৃত করো। মোট narration কমপক্ষে ১২২৫ শব্দ হবে। কাহিনি, চরিত্র, ঘটনা ও দৃশ্যের ধারাবাহিকতা "
             "অপরিবর্তিত রাখবে; অপ্রয়োজনীয় পুনরাবৃত্তি নয়। স্বাভাবিক, শুদ্ধ কথ্য বাংলা ব্যবহার করবে। "
-            "কোনো অন-স্ক্রিন লেখা/সাবটাইটেল/ক্যাপশন যোগ করবে না। শুধু সম্পূর্ণ JSON ফেরত দেবে।\\n\\n"
+            "কোনো অন-স্ক্রিন লেখা/সাবটাইটেল/ক্যাপশন যোগ করবে না। শুধু সম্পূর্ণ JSON ফেরত দেবে।\n\n"
             + json.dumps(doc, ensure_ascii=False)
         )
         repair_payload={"contents":[{"parts":[{"text":repair_prompt}]}],
@@ -128,7 +128,7 @@ JSON ছাড়া কিছু দেবে না:
             if len(repaired_doc.get("scenes",[])) == 7:
                 doc=repaired_doc
                 scenes=doc["scenes"]
-                words=sum(len(re.findall(r"\\S+",str(scene.get("narration","")))) for scene in scenes)
+                words=sum(len(re.findall(r"\S+",str(scene.get("narration","")))) for scene in scenes)
                 print(f"EXPANDED_DRAFT_WORDS={words}",flush=True)
     if len(scenes)!=7: raise SystemExit(f"Expected 7 scenes, received {len(scenes)}")
     # Subtitles are intentionally disabled: the finished video must contain no on-screen text.
@@ -140,7 +140,7 @@ JSON ছাড়া কিছু দেবে না:
             if not isinstance(value,str) or len(value.strip())<minimum:
                 actual=len(value.strip()) if isinstance(value,str) else 0
                 raise SystemExit(f"Scene {i} field '{field}' is missing/too short (length={actual}, minimum={minimum}).")
-    scene_words=[len(re.findall(r"\\S+",scene["narration"])) for scene in scenes]
+    scene_words=[len(re.findall(r"\S+",scene["narration"])) for scene in scenes]
     words=sum(scene_words)
     if words<1050 or min(scene_words)<140:
         raise SystemExit(f"Script too short ({words} total; per-scene={scene_words}); refusing to publish an episode below narration length requirements.")
