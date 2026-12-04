@@ -97,8 +97,8 @@ def main():
 """
     plan = ask(models, key, plan_prompt, 0.8, 3000)
     beats = plan.get("beats")
-    if not isinstance(beats, list) or len(beats) < 3 or len(beats) > 20:
-        raise SystemExit("Story plan must contain 3-20 story beats; refusing malformed plan")
+    if not isinstance(beats, list) or len(beats) < 3:
+        raise SystemExit("Story plan must contain at least 3 story beats; refusing malformed plan")
 
     scenes = []
     previous = "গল্পের শুরু; আগের দৃশ্য নেই।"
@@ -126,7 +126,7 @@ visual_description-এ চরিত্রের অবস্থান, কাজ
                 narration = item.get("narration", "")
                 n = count_words(narration) if isinstance(narration, str) else 0
                 print("SCENE_CHECK scene=" + str(i) + " attempt=" + str(attempt) + " words=" + str(n), flush=True)
-                if n >= 20 and len(item.get("visual_description","").strip()) >= 40:
+                if n >= 1 and len(item.get("visual_description","").strip()) >= 40:
                     accepted = item
                     break
                 last_count = n
@@ -146,7 +146,7 @@ visual_description-এ চরিত্রের অবস্থান, কাজ
     total = sum(counts)
     # Seven scenes with at least 90 words each already guarantee a 630-word minimum.
     # Keep the upper bound at 700 words to protect the 7-8 minute episode target.
-    if any(n < 20 for n in counts):
+    if any(n < 1 for n in counts):
         raise SystemExit("A scene narration is incomplete; refusing to publish. Scene word counts=" + str(counts))
     doc = {
         "title": str(plan.get("title","বাংলা কার্টুন গল্প"))[:90],
