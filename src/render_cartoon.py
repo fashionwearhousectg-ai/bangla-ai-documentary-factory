@@ -49,10 +49,10 @@ def background(scene_idx,t):
         d.arc((xx,yy-8,xx+15,yy+8),190,350,fill=(35,65,85),width=3)
     return im
 
-def person(d,x,ground,shirt,role,t,phase=0,gesture=0):
+def person(d,x,ground,shirt,role,t,phase=0,gesture=0,action="walk"):
     """Draw a complete articulated character with walk cycle, arm swing, blink and lip motion."""
-    cycle=t*3.2+phase
-    bob=abs(math.sin(cycle))*7
+    cycle=t*(5.0 if action=="run" else 3.2)+phase
+    bob=abs(math.sin(cycle))*(12 if action=="run" else 7)
     y=ground-bob
     skin=(245,194,150); outline=(65,48,42); dark=(45,39,35)
     # Legs alternate forward/backward; feet visibly move every cycle.
@@ -69,8 +69,15 @@ def person(d,x,ground,shirt,role,t,phase=0,gesture=0):
     # Animated arms: one gestures, the other counter-swings.
     for side in (-1,1):
         shoulder=(x+side*53+sway,y+22)
-        if side==gesture%2*2-1:
-            ang=-1.0+0.48*math.sin(t*2.5+phase)
+        active_side=gesture%2*2-1
+        if action=="point" and side==active_side:
+            ang=-1.45+0.12*math.sin(t*1.8+phase)
+        elif action=="think" and side==active_side:
+            ang=-1.9+0.12*math.sin(t*1.4+phase)
+        elif action=="surprise":
+            ang=-2.0+0.18*math.sin(t*2.2+phase)
+        elif side==active_side:
+            ang=-0.8+0.65*math.sin(t*3.0+phase)
         else:
             ang=0.35*math.sin(cycle+(0 if side<0 else math.pi))
         elbow=(shoulder[0]+side*42+int(24*math.cos(ang)),shoulder[1]+int(48*math.sin(ang)))
@@ -159,11 +166,13 @@ def draw_frame(scene,idx,t):
     ]
     palette={"boy":(35,105,210),"girl":(245,190,45),"elder":(45,135,85)}
     phases={"boy":0.0,"girl":1.7,"elder":3.1}
+    actions=["walk","talk","point","run","think","surprise","walk"]
+    action=actions[idx % len(actions)]
     for x,role in layouts[idx % len(layouts)]:
         phase=phases[role] + idx*0.83
-        offset=int(26*math.sin(t*(0.35+idx*.025)+phase))
+        offset=int((42 if action=="run" else 26)*math.sin(t*(0.35+idx*.025)+phase))
         ground=370 if role=="elder" else 405
-        person(d,x+offset,ground,palette[role],role,t,phase,idx%2)
+        person(d,x+offset,ground,palette[role],role,t,phase,idx%2,action)
     if idx % 3 != 1:
         ballx=120+int((t*105+idx*130)%(W+100)); bally=540+int(26*math.sin(t*3+idx))
         d.ellipse((ballx-16,bally-16,ballx+16,bally+16),fill=(240,105,65),outline=(255,255,255),width=3)
