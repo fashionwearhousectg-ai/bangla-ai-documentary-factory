@@ -8,6 +8,7 @@ W,H,FPS=1280,720,12
 AUDIO=Path("output/audio/scenes")
 WORK=Path("output/cartoon-work")
 OUT=Path("output/cartoon.mp4")
+BACKGROUND_CACHE={}
 
 def run(cmd):
     subprocess.run(cmd,check=True)
@@ -20,22 +21,26 @@ def font(size,bold=False):
     return ImageFont.truetype(p,size)
 
 def background(scene_idx,t):
-    palettes=[((76,155,210),(220,240,250)),((218,151,76),(255,224,177)),((83,155,113),(220,239,202)),((103,125,190),(225,225,250)),((193,111,126),(255,220,210)),((65,145,155),(213,239,229)),((103,155,102),(225,239,200))]
-    top,bottom=palettes[scene_idx%len(palettes)]
-    im=Image.new("RGB",(W,H)); px=im.load()
-    for y in range(H):
-        f=y/H
-        c=tuple(int(top[k]*(1-f)+bottom[k]*f) for k in range(3))
-        for x in range(W): px[x,y]=c
+    if scene_idx not in BACKGROUND_CACHE:
+        palettes=[((76,155,210),(220,240,250)),((218,151,76),(255,224,177)),((83,155,113),(220,239,202)),((103,125,190),(225,225,250)),((193,111,126),(255,220,210)),((65,145,155),(213,239,229)),((103,155,102),(225,239,200))]
+        top,bottom=palettes[scene_idx%len(palettes)]
+        base=Image.new("RGB",(W,H)); px=base.load()
+        for y in range(H):
+            f=y/H
+            c=tuple(int(top[k]*(1-f)+bottom[k]*f) for k in range(3))
+            for x in range(W): px[x,y]=c
+        d=ImageDraw.Draw(base)
+        d.rectangle((0,535,W,H),fill=(82,155,94))
+        d.ellipse((-150,470,500,760),fill=(72,143,86))
+        d.ellipse((780,450,1450,760),fill=(77,149,91))
+        BACKGROUND_CACHE[scene_idx]=base
+    im=BACKGROUND_CACHE[scene_idx].copy()
     d=ImageDraw.Draw(im)
     for j,x0 in enumerate((150,560,1000)):
         x=x0+int(35*math.sin(t*.18+j))
         y=95+int(10*math.sin(t*.55+j))
         d.ellipse((x-70,y-20,x+5,y+35),fill=(255,255,255))
         d.ellipse((x-25,y-45,x+65,y+35),fill=(255,255,255))
-    d.rectangle((0,535,W,H),fill=(82,155,94))
-    d.ellipse((-150,470,500,760),fill=(72,143,86))
-    d.ellipse((780,450,1450,760),fill=(77,149,91))
     # Small birds move continuously across the sky.
     bx=(t*48+scene_idx*97)%(W+100)-50
     for k in range(2):
