@@ -83,7 +83,7 @@ jobs:
           if not video.exists() or video.stat().st_size < 100000: raise SystemExit("Cartoon video missing or too small")
           duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(video)],text=True).strip())
           print("TOPIC:",doc["topic"]); print("DURATION_SECONDS:",duration)
-          if not 420 <= duration <= 540: raise SystemExit("Episode must be 7-9 minutes; refusing upload")
+          if not 420 <= duration <= 480: raise SystemExit("Episode must be 7-8 minutes; refusing upload")
           PY
 
       - name: Upload video, metadata and custom thumbnail as PUBLIC
