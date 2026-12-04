@@ -81,7 +81,7 @@ def main():
 তারিখ __DAY__, বাংলাদেশ সময় __SLOT__:০০, বিষয়শ্রেণি __CATEGORY__।
 ৭-৮ মিনিটের একটি সম্পূর্ণ নতুন, আকর্ষণীয় বাংলা 2D কার্টুন গল্প বানাও। বিষয় হবে বাস্তব ঘটনা/ইতিহাস/সামাজিক সমস্যা/বিজ্ঞান অথবা শিক্ষামূলক কল্পকাহিনি। বাস্তব ঘটনা হলে তারিখ, নাম, সংখ্যা বা উদ্ধৃতি বানাবে না; নিশ্চিত না হলে সাধারণভাবে বলবে। শিশু ও পরিবারের উপযোগী, সহিংসতার গ্রাফিক বর্ণনা নয়।
 একটি স্থায়ী 2D cartoon cast রাখো: রাফি (১২ বছরের কৌতূহলী ছেলে, নীল জামা), মীরা (১২ বছরের বুদ্ধিমতী মেয়ে, হলুদ জামা), দাদু (সাদা চুল, চশমা, সবুজ পাঞ্জাবি)। গল্পের প্রয়োজনে পার্শ্বচরিত্র যোগ হতে পারে। প্রতিটি দৃশ্যে একই চরিত্রের পোশাক/চেহারা অপরিবর্তিত রাখবে।
-মোট ৭টি দৃশ্য, প্রতিটি narration ১৭৫-১৯০ বাংলা শব্দ লেখো; সাতটি দৃশ্য মিলিয়ে লক্ষ্য ১২২৫-১৩৩০ শব্দ। কোনো দৃশ্য সংক্ষিপ্ত করবে না। সংলাপসহ খুব স্বাভাবিক, সহজ ও শুদ্ধ কথ্য বাংলা ব্যবহার করবে। অপ্রচলিত/কঠিন শব্দ, ইংরেজি মিশ্রণ, জড়ানো বাক্য, ভুল বিভক্তি ও উচ্চারণে বিভ্রান্তিকর শব্দ এড়িয়ে চলবে। সংলাপগুলো ছোট বাক্যে লিখবে; যতিচিহ্ন দিয়ে স্বাভাবিক বিরতি দেবে। প্রতিটি narration একবার মনে মনে পড়ে ভাষাগত ভুল সংশোধন করবে। ভিডিওর দৃশ্যে কোনো লেখা, শিরোনাম, সাবটাইটেল, ক্যাপশন, সাইনবোর্ড বা অক্ষর থাকবে না। প্রতিটি দৃশ্যের visual_description বাংলায় লিখবে যাতে 2D cartoon renderer দৃশ্যের বিষয় বুঝতে পারে।
+মোট ৭টি দৃশ্য, প্রতিটি narration ৯০-১০০ বাংলা শব্দ লেখো; সাতটি দৃশ্য মিলিয়ে লক্ষ্য ৬৫০-৭০০ শব্দ। গল্প সংক্ষিপ্ত, টানটান ও আবেগপূর্ণ হবে; অপ্রয়োজনীয় বর্ণনা বা একই কথা পুনরাবৃত্তি করবে না। সংলাপসহ খুব স্বাভাবিক, সহজ ও শুদ্ধ কথ্য বাংলা ব্যবহার করবে। অপ্রচলিত/কঠিন শব্দ, ইংরেজি মিশ্রণ, জড়ানো বাক্য, ভুল বিভক্তি ও উচ্চারণে বিভ্রান্তিকর শব্দ এড়িয়ে চলবে। সংলাপগুলো ছোট বাক্যে লিখবে; যতিচিহ্ন দিয়ে স্বাভাবিক বিরতি দেবে। প্রতিটি narration একবার মনে মনে পড়ে ভাষাগত ভুল সংশোধন করবে। ভিডিওর দৃশ্যে কোনো লেখা, শিরোনাম, সাবটাইটেল, ক্যাপশন, সাইনবোর্ড বা অক্ষর থাকবে না। প্রতিটি দৃশ্যের visual_description বাংলায় লিখবে যাতে 2D cartoon renderer দৃশ্যের বিষয় বুঝতে পারে।
 JSON ছাড়া কিছু দেবে না:
 {
 "title":"সর্বোচ্চ ৯০ অক্ষরের বাংলা শিরোনাম",
@@ -171,11 +171,11 @@ JSON ছাড়া কিছু দেবে না:
     if len(scenes)!=7: raise SystemExit(f"Expected 7 scenes, received {len(scenes)}")
     words=sum(len(re.findall(r"\S+",str(scene.get("narration","")))) for scene in scenes)
     # Automatically expand an under-length first draft before failing the publishing gate.
-    if words < 1050:
-        print(f"SHORT_DRAFT_REPAIR_REQUIRED words={words}; requesting expanded narration",flush=True)
+    if words < 650 or words > 700:
+        print(f"SCRIPT_LENGTH_REPAIR_REQUIRED words={words}; requesting 650-700 word narration",flush=True)
         repair_prompt = (
-            "নিচের JSON গল্পটি সম্পাদনা করে ঠিক ৭টি দৃশ্য বজায় রেখে প্রতিটি narration ১৭৫-১৯০ বাংলা শব্দে "
-            "বিস্তৃত করো। মোট narration কমপক্ষে ১২২৫ শব্দ হবে। কাহিনি, চরিত্র, ঘটনা ও দৃশ্যের ধারাবাহিকতা "
+            "নিচের JSON গল্পটি সম্পাদনা করে ঠিক ৭টি দৃশ্য বজায় রেখে প্রতিটি narration ৯০-১০০ বাংলা শব্দে "
+            "প্রয়োজনমতো সংক্ষিপ্ত বা সামান্য বিস্তৃত করো। মোট narration ৬৫০-৭০০ শব্দ হবে। কাহিনি, চরিত্র, ঘটনা ও দৃশ্যের ধারাবাহিকতা "
             "অপরিবর্তিত রাখবে; অপ্রয়োজনীয় পুনরাবৃত্তি নয়। স্বাভাবিক, শুদ্ধ কথ্য বাংলা ব্যবহার করবে। "
             "কোনো অন-স্ক্রিন লেখা/সাবটাইটেল/ক্যাপশন যোগ করবে না। শুধু সম্পূর্ণ JSON ফেরত দেবে।\n\n"
             + json.dumps(doc, ensure_ascii=False)
@@ -217,7 +217,7 @@ JSON ছাড়া কিছু দেবে না:
                 raise SystemExit(f"Scene {i} field '{field}' is missing/too short (length={actual}, minimum={minimum}).")
     scene_words=[len(re.findall(r"\S+",scene["narration"])) for scene in scenes]
     words=sum(scene_words)
-    if words<1050 or min(scene_words)<140:
+    if not 650 <= words <= 700 or min(scene_words)<80 or max(scene_words)>110:
         raise SystemExit(f"Script too short ({words} total; per-scene={scene_words}); refusing to publish an episode below narration length requirements.")
     doc.update({"date":day,"slot":SLOTS[slot],"topic":doc.get("topic",category),"word_count":words})
     out=Path("output"); out.mkdir(exist_ok=True)
