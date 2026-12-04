@@ -92,6 +92,21 @@ def main() -> int:
             if status in {"failed", "error", "cancelled", "interrupted"}:
                 error_text = str(result.get("error", "")).lower()
                 if "upstream replied with text only" in error_text:
+                    quota_markers = (
+                        "24-hour video limit",
+                        "video limit for the last 24 hours",
+                        "reached your video limit",
+                        "video generation limit",
+                    )
+                    if any(marker in error_text for marker in quota_markers):
+                        raise RuntimeError(
+                            "Muse account video-generation limit has been reached "
+                            "for the current 24-hour window. This is an account/provider "
+                            "quota response, not a prompt or GitHub secret problem. "
+                            "No fallback prompt will be submitted. Wait for the limit "
+                            "to reset or use an account/plan with available video quota. "
+                            f"Task details: {result}"
+                        )
                     if not safe_fallback_used:
                         safe_fallback_used = True
                         active_prompt = (
