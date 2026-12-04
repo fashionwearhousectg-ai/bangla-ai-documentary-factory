@@ -22,7 +22,7 @@ def parse_gemini_json(response):
     if not raw.strip():
         raise ValueError(f"Gemini returned empty text (finishReason={finish})")
     cleaned=raw.strip()
-    cleaned=re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", cleaned, flags=re.IGNORECASE)
+    cleaned=re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.IGNORECASE)
     try:
         parsed=json.loads(cleaned)
     except json.JSONDecodeError:
@@ -153,7 +153,15 @@ JSON ছাড়া কিছু দেবে না:
         print(f"GEMINI_JSON_VALID finishReason={finish_reason}",flush=True)
     except ValueError as exc:
         print(f"GEMINI_JSON_INVALID={exc}",flush=True)
-        repaired=request_json_repair(selected_model,key,raw if "raw" in locals() else response.text,
+        broken_text=response.text
+        try:
+            api_data=response.json()
+            api_candidates=api_data.get("candidates") or []
+            if api_candidates:
+                broken_text="".join(part.get("text","") for part in api_candidates[0].get("content",{}).get("parts",[]) if isinstance(part,dict))
+        except (ValueError, AttributeError, TypeError):
+            pass
+        repaired=request_json_repair(selected_model,key,broken_text,
                                      "MALFORMED",retryable_http)
         if repaired is None:
             raise SystemExit("Gemini response was not valid JSON and automatic JSON repair failed.")
