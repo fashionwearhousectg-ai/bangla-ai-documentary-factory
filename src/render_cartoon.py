@@ -1,81 +1,155 @@
 #!/usr/bin/env python3
-"""Render a consistent-cast 2D cartoon episode using Pillow and FFmpeg."""
+"""Render frame-by-frame 2D character animation (not a still-image slideshow)."""
 import json, math, subprocess
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
-W,H,FPS=1280,720,8
+
+W,H,FPS=1280,720,12
 AUDIO=Path("output/audio/scenes")
 WORK=Path("output/cartoon-work")
 OUT=Path("output/cartoon.mp4")
-FONT_PATH="/usr/share/fonts/truetype/noto/NotoSansBengali-Regular.ttf"
-FONT_BOLD="/usr/share/fonts/truetype/noto/NotoSansBengali-Bold.ttf"
-font=ImageFont.truetype(FONT_PATH,36)
-small=ImageFont.truetype(FONT_PATH,25)
-bold=ImageFont.truetype(FONT_BOLD if Path(FONT_BOLD).exists() else FONT_PATH,30)
-def run(cmd): subprocess.run(cmd,check=True)
+
+def run(cmd):
+    subprocess.run(cmd,check=True)
+
 def seconds(path):
     return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(path)],text=True).strip())
-def person(d,x,y,shirt,kind="boy",scale=1):
-    # Friendly, reusable flat 2D character design.
-    r=int(48*scale); head=(x-r,y-r*2,x+r,y)
-    d.ellipse(head,fill=(245,196,151),outline=(80,53,43),width=4)
-    d.arc((x-r+7,y-r*2+8,x+r-7,y-4),180,355,fill=(55,38,30),width=13)
-    d.ellipse((x-17*scale,y-25*scale,x-7*scale,y-15*scale),fill=(35,35,35))
-    d.ellipse((x+7*scale,y-25*scale,x+17*scale,y-15*scale),fill=(35,35,35))
-    d.arc((x-18*scale,y-9*scale,x+18*scale,y+17*scale),5,175,fill=(125,45,45),width=3)
-    d.rounded_rectangle((x-65*scale,y,x+65*scale,y+145*scale),radius=24,fill=shirt,outline=(65,55,50),width=4)
-    d.line((x-40*scale,y+135*scale,x-52*scale,y+205*scale),fill=(45,45,55),width=max(7,int(15*scale)))
-    d.line((x+40*scale,y+135*scale,x+52*scale,y+205*scale),fill=(45,45,55),width=max(7,int(15*scale)))
-    d.line((x-55*scale,y+30*scale,x-100*scale,y+95*scale),fill=(245,196,151),width=max(8,int(18*scale)))
-    d.line((x+55*scale,y+30*scale,x+100*scale,y+95*scale),fill=(245,196,151),width=max(8,int(18*scale)))
+
+def font(size,bold=False):
+    p="/usr/share/fonts/truetype/noto/NotoSansBengali-Bold.ttf" if bold else "/usr/share/fonts/truetype/noto/NotoSansBengali-Regular.ttf"
+    return ImageFont.truetype(p,size)
+
 def background(scene_idx,t):
-    palettes=[((115,190,235),(230,245,255)),((244,190,110),(255,231,190)),((120,190,145),(222,242,210)),((145,165,220),(235,230,255)),((230,155,165),(255,225,220)),((100,175,185),(220,245,235)),((135,185,135),(235,245,210))]
-    top,bottom=palettes[scene_idx%7]
+    palettes=[((76,155,210),(220,240,250)),((218,151,76),(255,224,177)),((83,155,113),(220,239,202)),((103,125,190),(225,225,250)),((193,111,126),(255,220,210)),((65,145,155),(213,239,229)),((103,155,102),(225,239,200))]
+    top,bottom=palettes[scene_idx%len(palettes)]
     im=Image.new("RGB",(W,H)); px=im.load()
     for y in range(H):
         f=y/H
-        c=tuple(int(top[i]*(1-f)+bottom[i]*f) for i in range(3))
+        c=tuple(int(top[k]*(1-f)+bottom[k]*f) for k in range(3))
         for x in range(W): px[x,y]=c
     d=ImageDraw.Draw(im)
-    # cartoon clouds, hills and a simple story location
-    for x in (150,560,1000):
-        yy=100+int(8*math.sin(t*.5+x))
-        d.ellipse((x-65,yy-25,x+10,yy+35),fill=(255,255,255))
-        d.ellipse((x-15,yy-45,x+65,yy+35),fill=(255,255,255))
-    d.rectangle((0,535,W,H),fill=(100,170,105))
-    d.ellipse((-150,470,500,760),fill=(82,155,95))
-    d.ellipse((780,450,1450,760),fill=(85,160,100))
+    for j,x0 in enumerate((150,560,1000)):
+        x=x0+int(35*math.sin(t*.18+j))
+        y=95+int(10*math.sin(t*.55+j))
+        d.ellipse((x-70,y-20,x+5,y+35),fill=(255,255,255))
+        d.ellipse((x-25,y-45,x+65,y+35),fill=(255,255,255))
+    d.rectangle((0,535,W,H),fill=(82,155,94))
+    d.ellipse((-150,470,500,760),fill=(72,143,86))
+    d.ellipse((780,450,1450,760),fill=(77,149,91))
+    # Small birds move continuously across the sky.
+    bx=(t*48+scene_idx*97)%(W+100)-50
+    for k in range(2):
+        xx=bx+k*34; yy=190+int(9*math.sin(t*2+k))
+        d.arc((xx-15,yy-8,xx,yy+8),190,350,fill=(35,65,85),width=3)
+        d.arc((xx,yy-8,xx+15,yy+8),190,350,fill=(35,65,85),width=3)
     return im
-def draw_frame(scene,idx,t,doc):
-    im=background(idx,t); d=ImageDraw.Draw(im)
-    # Recurring cast, fixed outfit colours and recognizable proportions.
-    person(d,350+int(8*math.sin(t*.7)),390,(35,105,210),"boy",.95)
-    person(d,650+int(7*math.sin(t*.8+1)),390,(245,190,45),"girl",.95)
-    person(d,970+int(5*math.sin(t*.5)),365,(45,135,85),"elder",1.05)
-    # Scene-specific prop that changes with the story beat.
-    prop=idx%7
-    if prop in (0,3):
-        d.rounded_rectangle((90,260,270,430),radius=18,fill=(235,245,250),outline=(55,90,120),width=5)
-        d.rectangle((110,280,250,390),fill=(80,155,195))
-        d.line((180,280,180,390),fill=(240,240,240),width=5)
-    elif prop in (1,4):
-        d.ellipse((520,170,760,410),fill=(255,215,90),outline=(180,125,40),width=5)
-        for a in range(12):
-            ang=a*math.pi/6
-            x1=640+135*math.cos(ang); y1=290+135*math.sin(ang)
-            x2=640+165*math.cos(ang); y2=290+165*math.sin(ang)
-            d.line((x1,y1,x2,y2),fill=(255,255,255),width=5)
+
+def person(d,x,ground,shirt,role,t,phase=0,gesture=0):
+    """Draw a complete articulated character with walk cycle, arm swing, blink and lip motion."""
+    cycle=t*3.2+phase
+    bob=abs(math.sin(cycle))*7
+    y=ground-bob
+    skin=(245,194,150); outline=(65,48,42); dark=(45,39,35)
+    # Legs alternate forward/backward; feet visibly move every cycle.
+    for side in (-1,1):
+        a=math.sin(cycle+(0 if side<0 else math.pi))
+        hip=(x+side*24,y+115)
+        knee=(x+side*27+a*17,y+160)
+        foot=(x+side*28+a*34,y+202+abs(a)*2)
+        d.line((hip,knee,foot),fill=(48,52,63),width=17)
+        d.ellipse((foot[0]-17,foot[1]-7,foot[0]+19,foot[1]+8),fill=(38,42,53))
+    # Body sway and torso
+    sway=math.sin(cycle)*4
+    d.rounded_rectangle((x-62+sway,y-8,x+62+sway,y+130),radius=27,fill=shirt,outline=outline,width=4)
+    # Animated arms: one gestures, the other counter-swings.
+    for side in (-1,1):
+        shoulder=(x+side*53+sway,y+22)
+        if side==gesture%2*2-1:
+            ang=-1.0+0.48*math.sin(t*2.5+phase)
+        else:
+            ang=0.35*math.sin(cycle+(0 if side<0 else math.pi))
+        elbow=(shoulder[0]+side*42+int(24*math.cos(ang)),shoulder[1]+int(48*math.sin(ang)))
+        hand=(elbow[0]+side*19,elbow[1]+28+int(16*math.sin(t*2+phase)))
+        d.line((shoulder,elbow,hand),fill=skin,width=19)
+        d.ellipse((hand[0]-10,hand[1]-10,hand[0]+10,hand[1]+10),fill=skin,outline=outline,width=2)
+    # Head and stable character features
+    hx=x+int(3*math.sin(cycle)); hy=y-83
+    d.ellipse((hx-48,hy-54,hx+48,hy+48),fill=skin,outline=outline,width=4)
+    if role=="elder":
+        d.arc((hx-48,hy-54,hx+48,hy+28),180,360,fill=(245,245,240),width=18)
+        d.ellipse((hx-28,hy-6,hx-5,hy+15),outline=(35,45,55),width=3)
+        d.ellipse((hx+5,hy-6,hx+28,hy+15),outline=(35,45,55),width=3)
+        d.line((hx-5,hy+4,hx+5,hy+4),fill=(35,45,55),width=3)
+        d.arc((hx-15,hy+10,hx+15,hy+32),5,170,fill=(120,50,45),width=3)
     else:
-        d.rounded_rectangle((520,250,760,430),radius=18,fill=(120,90,65),outline=(70,50,35),width=5)
-        d.rectangle((550,275,730,405),fill=(220,235,225))
-        d.line((640,275,640,405),fill=(80,100,90),width=5)
-    # Story label and subtitle panel.
-    d.rounded_rectangle((35,25,1245,120),radius=22,fill=(18,32,55),outline=(255,255,255),width=2)
-    d.text((640,72),scene["title"][:45],font=bold,fill=(255,255,255),anchor="mm")
-    d.rounded_rectangle((45,575,1235,690),radius=20,fill=(12,24,42),outline=(255,220,130),width=3)
-    d.text((640,615),scene["subtitle"][:70],font=small,fill=(255,235,190),anchor="mm")
-    d.text((640,658),f"বাংলা কার্টুন গল্প  •  পর্ব {idx+1}/৭",font=small,fill=(220,235,245),anchor="mm")
+        d.arc((hx-45,hy-50,hx+45,hy+8),185,355,fill=(48,35,28),width=15)
+        blink=(int(t*1.6+phase)%17==0)
+        for ex in (-17,17):
+            if blink: d.line((hx+ex-5,hy+1,hx+ex+5,hy+1),fill=dark,width=3)
+            else: d.ellipse((hx+ex-4,hy-3,hx+ex+4,hy+8),fill=dark)
+        # Lip movement follows narration rhythm, making the speaking character animated.
+        mouth=5+int(7*abs(math.sin(t*8+phase)))
+        d.ellipse((hx-7,hy+21-mouth/2,hx+7,hy+21+mouth/2),fill=(125,45,48))
+    # subtle shirt detail
+    d.ellipse((x-7+sway,y+12,x+7+sway,y+26),fill=(255,255,255,90))
+
+def draw_prop(d,scene,t):
+    desc=(scene.get("visual_description","")+" "+scene.get("title","")).lower()
+    if any(k in desc for k in ("গাছ","বন","tree","forest","পরিবেশ")):
+        d.rectangle((1020,280,1065,555),fill=(105,73,48))
+        d.ellipse((930,180,1150,390),fill=(48,139,75),outline=(37,105,58),width=5)
+        for i in range(3):
+            xx=960+i*75+int(5*math.sin(t*2+i)); yy=250+i*18
+            d.ellipse((xx,yy,xx+18,yy+18),fill=(255,190,55))
+    elif any(k in desc for k in ("বই","পড়া","শিক্ষা","book","school")):
+        d.rounded_rectangle((930,360,1120,485),radius=12,fill=(245,235,205),outline=(75,55,45),width=5)
+        d.line((1025,365,1025,480),fill=(130,70,55),width=4)
+        for j in range(3): d.line((950,390+j*24,1005,390+j*24),fill=(90,125,150),width=3)
+    elif any(k in desc for k in ("বিজ্ঞান","ল্যাব","পরীক্ষা","আবিষ্কার","science")):
+        d.rounded_rectangle((975,300,1075,475),radius=25,fill=(150,220,230),outline=(55,95,120),width=5)
+        d.ellipse((975,420,1075,475),fill=(80,175,195))
+        for j in range(5):
+            xx=1000+int(18*math.sin(t*2+j)); yy=390-j*17
+            d.ellipse((xx,yy,xx+9,yy+9),fill=(255,255,255))
+    elif any(k in desc for k in ("বাড়ি","ঘর","গ্রাম","house","home")):
+        d.rectangle((950,365,1130,535),fill=(238,206,157),outline=(105,70,50),width=5)
+        d.polygon([(930,370),(1040,270),(1150,370)],fill=(160,75,60),outline=(90,50,45))
+        d.rectangle((1020,440,1060,535),fill=(110,75,50))
+    else:
+        # Animated glowing story object
+        pulse=10+int(5*math.sin(t*3))
+        d.ellipse((1010-pulse,350-pulse,1090+pulse,430+pulse),fill=(255,214,100),outline=(255,250,210),width=4)
+
+def draw_frame(scene,idx,t):
+    im=background(idx,t); d=ImageDraw.Draw(im)
+    draw_prop(d,scene,t)
+    # The recurring cast walks, gestures and speaks; they are not static cut-outs.
+    person(d,300+int(22*math.sin(t*.55)),390,(35,105,210),"boy",t,0,0)
+    person(d,610+int(20*math.sin(t*.6+1)),390,(245,190,45),"girl",t,1.7,1)
+    person(d,875+int(12*math.sin(t*.4+2)),365,(45,135,85),"elder",t,3.1,0)
+    # A moving ball gives the foreground additional continuous action.
+    ballx=150+int((t*85)%900); bally=510+int(22*math.sin(t*3+idx))
+    d.ellipse((ballx-18,bally-18,ballx+18,bally+18),fill=(240,105,65),outline=(255,255,255),width=3)
     return im
+
+def render_scene(scene,index,audio,speed,target):
+    duration=seconds(audio)/speed
+    cmd=["ffmpeg","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","-","-i",str(audio),
+         "-t",f"{duration:.3f}","-map","0:v:0","-map","1:a:0",
+         "-vf","format=yuv420p","-af",f"atempo={speed:.6f},loudnorm=I=-16:TP=-1.5:LRA=7",
+         "-c:v","libx264","-preset","ultrafast","-crf","23","-c:a","aac","-b:a","160k","-shortest",str(target)]
+    proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
+    try:
+        frames=math.ceil(duration*FPS)
+        for frame in range(frames):
+            t=frame/FPS
+            proc.stdin.write(draw_frame(scene,index,t).tobytes())
+        proc.stdin.close()
+    except Exception:
+        proc.kill(); raise
+    if proc.wait()!=0: raise RuntimeError(f"FFmpeg failed while rendering animated scene {index+1}")
+    print(f"ANIMATED_2D_SCENE_READY {index+1}/7 frames={frames} duration={duration:.1f}s")
+
 def main():
     doc=json.loads(Path("output/cartoon.json").read_text(encoding="utf-8"))
     WORK.mkdir(parents=True,exist_ok=True); clips=[]
@@ -83,33 +157,24 @@ def main():
     for audio in audio_files:
         if not audio.exists(): raise SystemExit(f"Missing narration {audio}")
     total_audio=sum(seconds(audio) for audio in audio_files)
-    # Keep the complete narration while fitting the episode under the 9-minute upload limit.
-    # A small uniform speed-up is preferable to abruptly cutting off the final scene.
     speed=max(1.0,total_audio/535.0)
-    if speed>1.12:
-        raise SystemExit(f"Narration is too long to fit safely ({total_audio:.1f}s); regenerate a shorter script.")
+    if speed>1.12: raise SystemExit(f"Narration is too long to fit safely ({total_audio:.1f}s); regenerate a shorter script.")
     print(f"NARRATION_TOTAL_SECONDS={total_audio:.1f} AUDIO_SPEED_FACTOR={speed:.4f}")
     for i,scene in enumerate(doc["scenes"]):
-        audio=audio_files[i]
-        secs=seconds(audio)/speed; target=WORK/f"scene-{i+1:02d}.mp4"
-        still=WORK/f"scene-{i+1:02d}.png"
-        draw_frame(scene,i,0,doc).save(still)
-        # Render one reusable illustration with a gentle zoom; this keeps
-        # long episodes practical on free hosted runners.
-        run(["ffmpeg","-y","-loop","1","-framerate",str(FPS),"-i",str(still),"-i",str(audio),
-             "-vf",f"zoompan=z='min(zoom+0.00012,1.06)':d=1:s={W}x{H}:fps={FPS},format=yuv420p",
-             "-t",f"{secs:.3f}","-map","0:v:0","-map","1:a:0","-af",f"atempo={speed:.6f}","-c:v","libx264","-preset","ultrafast",
-             "-crf","25","-c:a","aac","-b:a","128k","-shortest",str(target)])
+        target=WORK/f"scene-{i+1:02d}.mp4"
+        render_scene(scene,i,AUDIO/f"scene-{i+1:02d}.mp3",speed,target)
         clips.append(target)
-        print(f"CARTOON_SCENE_READY {i+1}/7 {secs:.1f}s")
     concat=WORK/"concat.txt"
     concat.write_text("".join(f"file '{p.resolve().as_posix()}'\n" for p in clips),encoding="utf-8")
     joined=WORK/"joined.mp4"
     run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy",str(joined)])
     music=Path("output/ambient-music.wav")
-    OUT.parent.mkdir(exist_ok=True)
+    OUT.parent.mkdir(parents=True,exist_ok=True)
     if music.exists():
-        run(["ffmpeg","-y","-i",str(joined),"-i",str(music),"-filter_complex","[1:a]volume=0.12[m];[0:a][m]amix=inputs=2:duration=first:dropout_transition=2[a]","-map","0:v","-map","[a]","-c:v","copy","-c:a","aac","-b:a","192k","-shortest",str(OUT)])
-    else: joined.replace(OUT)
+        run(["ffmpeg","-y","-i",str(joined),"-i",str(music),"-filter_complex",
+             "[0:a]volume=1.12[voice];[1:a]volume=0.035[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[a]",
+             "-map","0:v","-map","[a]","-c:v","copy","-c:a","aac","-b:a","192k","-shortest",str(OUT)])
+    else:
+        joined.replace(OUT)
     print(f"CARTOON_RENDER_SUCCESS: {OUT} duration={seconds(OUT):.1f}s")
 if __name__=="__main__": main()
