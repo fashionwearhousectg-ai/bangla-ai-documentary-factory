@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Generate one original Bangla cartoon story package for a scheduled slot."""
+import json, os, re, requests
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+CATEGORIES = ["বাংলাদেশ ও বিশ্বের সাম্প্রতিক ঘটনা", "ইতিহাসের ঘটনা", "সামাজিক সচেতনতা", "বিজ্ঞান ও আবিষ্কার", "মানবিক ও অনুপ্রেরণামূলক ঘটনা", "রহস্য ও শিক্ষণীয় গল্প"]
+SLOTS = {"10": 10, "15": 15, "20": 20}
+
+def main():
+    import argparse
+    p=argparse.ArgumentParser()
+    p.add_argument("--slot", choices=["10","15","20","auto"], default="auto")
+    a=p.parse_args()
+    now=datetime.now(ZoneInfo("Asia/Dhaka"))
+    slot=str(now.hour) if a.slot=="auto" else a.slot
+    if slot not in SLOTS: slot=min(SLOTS,key=lambda k:abs(SLOTS[k]-now.hour))
+    day=now.strftime("%Y-%m-%d")
+    # Rotate categories by date and slot so the three daily episodes start from distinct subject areas.
+    category=CATEGORIES[(now.timetuple().tm_yday + SLOTS[slot]//5) % len(CATEGORIES)]
+    key=os.environ.get("GEMINI_API_KEY","").strip()
+    if not key: raise SystemExit("Missing GEMINI_API_KEY GitHub Actions secret.")
+    prompt=f"""
+তুমি বাংলা কার্টুন সিরিজের প্রধান গল্পকার ও তথ্য-যাচাই সম্পাদক।
+তারিখ {day}, বাংলাদেশ সময় {SLOTS[slot]}:০০, বিষয়শ্রেণি {category}।
+৭-৮ মিনিটের একটি সম্পূর্ণ নতুন, আকর্ষণীয় বাংলা 2D কার্টুন গল্প বানাও। বিষয় হবে বাস্তব ঘটনা/ইতিহাস/সামাজিক সমস্যা/বিজ্ঞান অথবা শিক্ষামূলক কল্পকাহিনি। বাস্তব ঘটনা হলে তারিখ, নাম, সংখ্যা বা উদ্ধৃতি বানাবে না; নিশ্চিত না হলে সাধারণভাবে বলবে। শিশু ও পরিবারের উপযোগী, সহিংসতার গ্রাফিক বর্ণনা নয়।
+একটি স্থায়ী 2D cartoon cast রাখো: রাফি (১২ বছরের কৌতূহলী ছেলে, নীল জামা), মীরা (১২ বছরের বুদ্ধিমতী মেয়ে, হলুদ জামা), দাদু (সাদা চুল, চশমা, সবুজ পাঞ্জাবি)। গল্পের প্রয়োজনে পার্শ্বচরিত্র যোগ হতে পারে। প্রতিটি দৃশ্যে একই চরিত্রের পোশাক/চেহারা অপরিবর্তিত রাখবে।
+মোট ৭টি দৃশ্য, প্রতিটি narration ১৫০-১৮০ বাংলা শব্দ, মোট কমপক্ষে ১০৫০ শব্দ। সংলাপসহ স্বাভাবিক কথ্য বাংলা। প্রতিটি দৃশ্যের visual_description বাংলায় লিখবে যাতে 2D cartoon renderer দৃশ্যের বিষয় বুঝতে পারে।
+JSON ছাড়া কিছু দেবে না:
+{
+"title":"সর্বোচ্চ ৯০ অক্ষরের বাংলা শিরোনাম",
+"description":"বাংলায় বিস্তারিত ২-৩ অনুচ্ছেদের YouTube description",
+"hashtags":["#বাংলা_কার্টুন","#বাংলা_গল্প"],
+"topic":"গল্পের নির্দিষ্ট বিষয়",
+"scenes":[
+{"title":"দৃশ্যের নাম","subtitle":"সংক্ষিপ্ত উপশিরোনাম","narration":"পূর্ণ বাংলা ভয়েসওভার","visual_description":"দৃশ্যের বিস্তারিত কার্টুন নির্দেশনা"}
+]
+}
+শুরুতে শক্তিশালী হুক, মাঝখানে কৌতূহল ও আবেগ, শেষে অর্থপূর্ণ সমাধান/শিক্ষা। একই দিনের ১০/১৫/২০টার অন্য স্লটের বিষয় থেকে আলাদা বিষয় বেছে নাও। SEO description-এ ভিডিওর সারাংশ, শিক্ষণীয় দিক, এবং দর্শককে সাবস্ক্রাইব করার আহ্বান রাখো।
+"""
+    url="https://generativelanguage.googleapis.com/v1beta/models"
+    mr=requests.get(url,params={"key":key},timeout=60); mr.raise_for_status()
+    models=[m["name"] for m in mr.json().get("models",[]) if "generateContent" in m.get("supportedGenerationMethods",[]) and not any(x in m.get("name","").lower() for x in ["tts","audio","live","embedding","image"])]
+    if not models: raise SystemExit("No text-generation Gemini model available for this API key.")
+    preferred=next((m for hint in ["gemini-2.5-flash-lite","gemini-2.5-flash","gemini-2.0-flash"] for m in models if hint in m),models[0])
+    response=requests.post(f"https://generativelanguage.googleapis.com/v1beta/{preferred}:generateContent",params={"key":key},json={"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseMimeType":"application/json","temperature":0.85,"maxOutputTokens":8192}},timeout=180)
+    response.raise_for_status()
+    raw=response.json()["candidates"][0]["content"]["parts"][0]["text"]
+    doc=json.loads(raw)
+    scenes=doc.get("scenes",[])
+    if len(scenes)!=7: raise SystemExit(f"Expected 7 scenes, received {len(scenes)}")
+    for i,s in enumerate(scenes,1):
+        if any(not isinstance(s.get(k),str) or len(s[k].strip())<20 for k in ["title","subtitle","narration","visual_description"]):
+            raise SystemExit(f"Scene {i} has missing/short content.")
+    words=sum(len(re.findall(r"\S+",s["narration"])) for s in scenes)
+    if words<950: raise SystemExit(f"Script too short ({words} words); refusing to publish a short episode.")
+    doc.update({"date":day,"slot":SLOTS[slot],"topic":doc.get("topic",category),"word_count":words})
+    out=Path("output"); out.mkdir(exist_ok=True)
+    (out/"cartoon.json").write_text(json.dumps(doc,ensure_ascii=False,indent=2),encoding="utf-8")
+    (out/"voiceover.txt").write_text("\n\n".join(s["narration"] for s in scenes),encoding="utf-8")
+    print(f"CARTOON_STORY_READY topic={doc['topic']} words={words} slot={SLOTS[slot]}")
+if __name__=="__main__": main()
