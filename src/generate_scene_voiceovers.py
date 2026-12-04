@@ -4,7 +4,7 @@ from pathlib import Path
 
 import edge_tts
 
-VOICE = "bn-BD-NabanitaNeural"
+VOICE = "bn-BD-PradeepNeural"
 
 
 def paragraphs_from_file(path: Path):
