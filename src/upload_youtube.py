@@ -10,7 +10,8 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-VIDEO = Path(os.environ.get("YOUTUBE_VIDEO", "output/first-documentary.mp4"))
+VIDEO = Path(os.environ.get("YOUTUBE_VIDEO", "output/cartoon.mp4"))
+THUMBNAIL = Path(os.environ.get("YOUTUBE_THUMBNAIL", "output/thumbnail.jpg"))
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
 
 
@@ -74,6 +75,18 @@ def main():
     video_id = response.get("id")
     if not video_id:
         raise RuntimeError(f"YouTube API did not return a video ID: {response}")
+    if THUMBNAIL.is_file():
+        try:
+            youtube.thumbnails().set(
+                videoId=video_id,
+                media_body=MediaFileUpload(str(THUMBNAIL), mimetype="image/jpeg"),
+            ).execute()
+            print(f"THUMBNAIL_UPLOAD_SUCCESS file={THUMBNAIL}")
+        except Exception as exc:
+            print(f"THUMBNAIL_UPLOAD_FAILED video_id={video_id}: {type(exc).__name__}: {exc}", file=sys.stderr)
+            raise
+    else:
+        raise SystemExit(f"Custom thumbnail is missing: {THUMBNAIL}")
     print(f"UPLOAD_SUCCESS video_id={video_id} privacy={visibility}")
     print(f"https://www.youtube.com/watch?v={video_id}")
     return 0
