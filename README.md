@@ -1,38 +1,53 @@
-# Bangla AI Documentary Factory
+# Bangla AI Cartoon Factory
 
-A cloud-run workflow for producing Bangla documentary videos.
+A cloud-scheduled pipeline for creating and publishing original Bangla 2D cartoon story episodes.
 
-## Publishing plan
-- Three separate full-length Bangla documentaries every day (target: 8–10 minutes each)
-- Three distinct topics per day; a fresh script, narration and seven scene-specific Muse visuals for every slot
-- Bangladesh publishing slots: 10:00, 15:00 and 20:00 (GitHub cron UTC: 04:00, 09:00 and 14:00)
-- YouTube visibility: Public; each upload uses its generated title, description and hashtags
-- Intended destination currently automated: YouTube
+## Daily publishing schedule
+- 3 separate episodes every day
+- Bangladesh time: 10:00 AM, 3:00 PM, 8:00 PM
+- GitHub Actions UTC cron: 04:00, 09:00, 14:00
+- Target episode duration: 7–8 minutes (workflow accepts 7–9 minutes)
+- Each episode gets a newly generated story, Bengali narration, cartoon scenes, background music, thumbnail, title and detailed description.
+- YouTube privacy is explicitly set to Public.
 
-## Content categories
-1. রহস্যময় পৃথিবী
-2. প্রযুক্তি ও আবিষ্কার
-3. ইতিহাস ও সভ্যতা
-4. বিজ্ঞান ও মহাবিশ্ব
-5. পৃথিবীর বিস্ময়
-6. অজানা তথ্য ও রহস্য
+## Free-first toolchain
+- Gemini API free quota (quota and model availability are controlled by Google; not guaranteed).
+- Microsoft Edge TTS Bengali voice (no ElevenLabs API needed in the free-first workflow).
+- Python + Pillow + FFmpeg for original 2D cartoon scenes and editing.
+- Original instrumental background generated locally.
+- GitHub Actions scheduled runner.
+- YouTube Data API for video upload and custom thumbnail upload.
 
-## Safety and publishing
-- Keep API keys and access tokens in GitHub Actions Secrets. Never commit secrets.
-- Verify facts and keep source notes for every script.
-- Use only assets whose licences permit the intended use; retain attribution records.
-- Begin with local/manual test renders. Keep public publishing disabled until private test uploads and platform permissions are verified.
-- Free-tier quotas and scheduled runner availability are not guaranteed.
+## Required GitHub Actions secrets
+- GEMINI_API_KEY
+- YOUTUBE_CLIENT_SECRET_JSON
+- YOUTUBE_REFRESH_TOKEN
 
-## Current status
-- A scheduled workflow now generates three separate full-length documentaries per day at 10:00, 15:00 and 20:00 Bangladesh time.
-- Each run asks Gemini for a new topic, a seven-scene Bangla narration, scene-specific Muse visual prompts, and unique YouTube metadata.
-- Bengali narration is normalized for stronger, clearer loudness.
-- An original ambient instrumental bed is generated locally for each episode and mixed below the narration.
-- Each completed video is uploaded directly to YouTube with Public visibility.
-- Required repository Actions secrets: GEMINI_API_KEY, MUSE_COOKIES_JSON, MUSE2API_API_KEY, YOUTUBE_CLIENT_SECRET_JSON, YOUTUBE_REFRESH_TOKEN.
-- Scheduled generation depends on third-party Gemini/Muse quotas and GitHub Actions availability; exact minute delivery is not guaranteed.
-- Facebook publishing is not configured.
+Never commit API keys, OAuth client secrets, or refresh tokens to the repository.
 
-## Revised first-documentary render
-Run the "Render scene-matched Bangla documentary" workflow manually from GitHub Actions, or use the matching render job in "Validate project setup". The result is saved as the artifact "first-documentary-scene-matched".
+## How it works
+1. Generate a new seven-scene Bangla story with a recurring cast (Rafi, Mira and Dadu).
+2. Generate Bengali narration using Edge TTS.
+3. Create original background music.
+4. Render animated 2D scenes and combine narration/music with FFmpeg.
+5. Generate a 1280x720 thumbnail.
+6. Validate that the video is 7–9 minutes.
+7. Upload as Public and set the custom thumbnail through the YouTube API.
+
+## Important limitations
+- This is a lightweight, original 2D cartoon renderer made from vector-style drawings and scene props. It is not a paid generative-video model and does not create photorealistic character animation.
+- Gemini free quota may be insufficient for three long scripts every day, and GitHub Actions runner availability/time limits are not guaranteed. Three daily uploads are the target schedule, not a guarantee until several full runs succeed.
+- Edge TTS is a free-first voice option; availability, voice quality and service terms may change. ElevenLabs is not used in this no-cost workflow.
+- YouTube custom thumbnail API eligibility depends on the channel's verification/features and API access. If YouTube rejects the thumbnail request, the video may already have uploaded Public; inspect the run log before retrying to avoid duplicate uploads.
+- The first run must be checked for successful video rendering, duration, Public upload and thumbnail upload. A scheduled workflow does not prove that a video was published.
+- Topic generation is AI-assisted; factual claims in current-event stories should be checked. Avoid presenting unverified claims as confirmed facts.
+
+## Manual test
+Open GitHub → Actions → Daily Three Bangla Cartoon Stories → Run workflow. Select one slot (10, 15, or 20). Confirm the run log contains:
+- CARTOON_STORY_READY
+- CARTOON_RENDER_SUCCESS
+- THUMBNAIL_READY
+- THUMBNAIL_UPLOAD_SUCCESS
+- UPLOAD_SUCCESS video_id=... privacy=public
+
+Do not assume a public upload succeeded unless the final upload success line and video URL appear in the logs.
