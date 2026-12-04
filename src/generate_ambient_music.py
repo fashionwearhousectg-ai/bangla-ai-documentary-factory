@@ -40,7 +40,7 @@ def main():
     # Reject unexpected numbered tracks instead of silently mixing stale files.
     actual = sorted(
         p for p in audio_dir.glob("scene-*.mp3")
-        if re.fullmatch(r"scene-\\d+\\.mp3", p.name)
+        if re.fullmatch(r"scene-\d+\.mp3", p.name)
     )
     if len(actual) != expected:
         raise SystemExit(
