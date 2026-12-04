@@ -203,9 +203,8 @@ def main():
     for audio in audio_files:
         if not audio.exists(): raise SystemExit(f"Missing narration {audio}")
     total_audio=sum(seconds(audio) for audio in audio_files)
-    speed=max(1.0,total_audio/475.0)
-    if speed>1.08: raise SystemExit(f"Narration is too long to fit safely ({total_audio:.1f}s; maximum safe source duration is about 513s); regenerate a shorter script.")
-    print(f"NARRATION_TOTAL_SECONDS={total_audio:.1f} AUDIO_SPEED_FACTOR={speed:.4f}")
+    speed=1.0
+    print(f"NARRATION_TOTAL_SECONDS={total_audio:.1f} AUDIO_SPEED_FACTOR={speed:.4f} (natural duration; no forced compression)")
     for i,scene in enumerate(doc["scenes"]):
         target=WORK/f"scene-{i+1:02d}.mp4"
         render_scene(scene,i,AUDIO/f"scene-{i+1:02d}.mp3",speed,target)
