@@ -91,14 +91,14 @@ def main():
 তুমি অভিজ্ঞ বাংলা গল্পকার। তারিখ """ + day + """; বাংলাদেশ সময় """ + str(SLOTS[slot]) + """:০০; বিষয়শ্রেণি """ + category + """।
 একটি নতুন, শিশু ও পরিবারের উপযোগী 2D কার্টুন গল্পের পরিকল্পনা করো। বাস্তব ঘটনা হলে যাচাইহীন তারিখ, সংখ্যা, নাম বা উদ্ধৃতি বানাবে না।
 স্থায়ী চরিত্র: রাফি (১২, নীল জামা), মীরা (১২, হলুদ জামা), দাদু (সাদা চুল, চশমা, সবুজ পাঞ্জাবি)। চেহারা ও পোশাক সব দৃশ্যে একই থাকবে।
-ঠিক ৭টি ধারাবাহিক দৃশ্যের পরিকল্পনা করো। প্রথম দৃশ্যে শক্তিশালী হুক, মাঝখানে কৌতূহল ও আবেগ, শেষে অর্থপূর্ণ সমাধান ও শিক্ষা থাকবে। আজকের অন্য প্রকাশ-স্লটের বিষয় থেকে আলাদা বিষয় বেছে নাও।
+গল্পের জটিলতা অনুযায়ী প্রয়োজনীয় সংখ্যক ধারাবাহিক দৃশ্যের পরিকল্পনা করো (সাধারণত ৫-১২টি; বড় ঘটনা হলে আরও বেশি হতে পারে)। কোনো নির্দিষ্ট দৃশ্যসংখ্যা বা শব্দসীমা মানতে গিয়ে ঘটনা বাদ দেবে না। প্রথম দৃশ্যে শক্তিশালী হুক, মাঝখানে তথ্য, কৌতূহল ও আবেগ, শেষে অর্থপূর্ণ সমাধান ও শিক্ষা থাকবে। আজকের অন্য প্রকাশ-স্লটের বিষয় থেকে আলাদা বিষয় বেছে নাও।
 শুধু JSON দেবে:
 {"title":"বাংলা শিরোনাম","description":"বাংলায় বিস্তারিত ২-৩ অনুচ্ছেদের YouTube description","hashtags":["#বাংলা_কার্টুন","#বাংলা_গল্প"],"topic":"নির্দিষ্ট বিষয়","beats":[{"title":"দৃশ্যের নাম","beat":"এই দৃশ্যে কী ঘটবে"}]}
 """
     plan = ask(models, key, plan_prompt, 0.8, 3000)
     beats = plan.get("beats")
-    if not isinstance(beats, list) or len(beats) != 7:
-        raise SystemExit("Story plan must contain exactly 7 beats")
+    if not isinstance(beats, list) or len(beats) < 3 or len(beats) > 20:
+        raise SystemExit("Story plan must contain 3-20 story beats; refusing malformed plan")
 
     scenes = []
     previous = "গল্পের শুরু; আগের দৃশ্য নেই।"
@@ -106,13 +106,12 @@ def main():
         base = """
 তুমি বাংলা শিশু-কিশোর কার্টুনের সংলাপ-লেখক। গল্পের বিষয়: """ + str(plan.get("topic",category)) + """।
 স্থায়ী চরিত্র: রাফি (১২, নীল জামা), মীরা (১২, হলুদ জামা), দাদু (সাদা চুল, চশমা, সবুজ পাঞ্জাবি)।
-এটি মোট ৭ দৃশ্যের """ + str(i) + """ নম্বর দৃশ্য।
+এটি মোট "+str(len(beats))+" দৃশ্যের """ + str(i) + """ নম্বর দৃশ্য।
 দৃশ্যের নাম: """ + str(beat.get("title","দৃশ্য "+str(i))) + """
 এই দৃশ্যের ঘটনা: """ + str(beat.get("beat","")) + """
 আগের দৃশ্যের শেষ অবস্থা: """ + previous + """
 আগের দৃশ্যের সঙ্গে স্বাভাবিক যোগ থাকবে এবং পরের দৃশ্যের কৌতূহল তৈরি করবে।
-শুধু narration-এ ৯৪-৯৮টি whitespace-separated বাংলা শব্দ লিখবে। ৯০টির কম বা ১০৫টির বেশি নয়।
-শব্দ নিজে গুনে নিশ্চিত করবে। সহজ, শুদ্ধ, স্বাভাবিক কথ্য বাংলা; ছোট বাক্য ও সংক্ষিপ্ত সংলাপ ব্যবহার করবে। পুনরাবৃত্তি নয়।
+এই দৃশ্যের ঘটনা সম্পূর্ণ ও স্বাভাবিকভাবে বোঝাতে যতটুকু narration প্রয়োজন ততটুকুই লিখবে। কোনো নির্দিষ্ট শব্দসংখ্যা, বাক্যসংখ্যা বা দৈর্ঘ্যের বাধ্যবাধকতা নেই। বড় ঘটনা বা গুরুত্বপূর্ণ ব্যাখ্যা থাকলে বিস্তারিত বলবে; অপ্রয়োজনীয় কথা যোগ করবে না। সহজ, শুদ্ধ, স্বাভাবিক কথ্য বাংলা; ছোট বাক্য ও স্বাভাবিক সংলাপ ব্যবহার করবে। পুনরাবৃত্তি নয়।
 visual_description-এ চরিত্রের অবস্থান, কাজ, আবেগ, পরিবেশ ও গতিশীলতা স্পষ্ট করবে। কোনো লেখা, অক্ষর, সাইনবোর্ড, সাবটাইটেল বা ক্যাপশন থাকবে না।
 শুধু JSON: {"title":"দৃশ্যের নাম","narration":"৯৪-৯৮ শব্দের ভয়েসওভার","visual_description":"বিস্তারিত 2D cartoon দৃশ্য নির্দেশনা"}
 """
@@ -127,7 +126,7 @@ visual_description-এ চরিত্রের অবস্থান, কাজ
                 narration = item.get("narration", "")
                 n = count_words(narration) if isinstance(narration, str) else 0
                 print("SCENE_CHECK scene=" + str(i) + " attempt=" + str(attempt) + " words=" + str(n), flush=True)
-                if 90 <= n <= 105 and len(item.get("visual_description","").strip()) >= 40:
+                if n >= 20 and len(item.get("visual_description","").strip()) >= 40:
                     accepted = item
                     break
                 last_count = n
@@ -137,7 +136,7 @@ visual_description-এ চরিত্রের অবস্থান, কাজ
                     raise
                 time.sleep(attempt * 5)
         if accepted is None:
-            raise SystemExit("Scene " + str(i) + " failed word-count validation; refusing to publish")
+            raise SystemExit("Scene " + str(i) + " narration/visual validation failed; refusing to publish")
         accepted["subtitle"] = ""
         scenes.append(accepted)
         previous = accepted["narration"][-450:]
@@ -147,8 +146,8 @@ visual_description-এ চরিত্রের অবস্থান, কাজ
     total = sum(counts)
     # Seven scenes with at least 90 words each already guarantee a 630-word minimum.
     # Keep the upper bound at 700 words to protect the 7-8 minute episode target.
-    if not 630 <= total <= 700 or any(n < 90 or n > 105 for n in counts):
-        raise SystemExit("Final script validation failed: total=" + str(total) + " (required 630-700) scenes=" + str(counts))
+    if any(n < 20 for n in counts):
+        raise SystemExit("A scene narration is incomplete; refusing to publish. Scene word counts=" + str(counts))
     doc = {
         "title": str(plan.get("title","বাংলা কার্টুন গল্প"))[:90],
         "description": str(plan.get("description","")),
@@ -157,7 +156,8 @@ visual_description-এ চরিত্রের অবস্থান, কাজ
         "scenes": scenes,
         "date": day,
         "slot": SLOTS[slot],
-        "word_count": total
+        "word_count": total,
+        "scene_count": len(scenes)
     }
     if not doc["description"].strip():
         raise SystemExit("Missing YouTube description")
