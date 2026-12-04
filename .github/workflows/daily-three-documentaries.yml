@@ -31,13 +31,11 @@ jobs:
       - name: Validate required secrets
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          MUSE_COOKIES_JSON: ${{ secrets.MUSE_COOKIES_JSON }}
-          MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
           YOUTUBE_CLIENT_SECRET_JSON: ${{ secrets.YOUTUBE_CLIENT_SECRET_JSON }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
         run: |
           missing=0
-          for name in GEMINI_API_KEY MUSE_COOKIES_JSON MUSE2API_API_KEY YOUTUBE_CLIENT_SECRET_JSON YOUTUBE_REFRESH_TOKEN; do
+          for name in GEMINI_API_KEY YOUTUBE_CLIENT_SECRET_JSON YOUTUBE_REFRESH_TOKEN; do
             if [ -z "${!name}" ]; then echo "::error::Missing required Actions secret: $name"; missing=1; fi
           done
           test "$missing" -eq 0
@@ -71,80 +69,8 @@ jobs:
       - name: Create original ambient instrumental music
         run: python src/generate_ambient_music.py
 
-      - name: Checkout pinned Muse browser gateway
-        uses: actions/checkout@v4
-        with:
-          repository: www222fff/muse2api
-          ref: e316a463756422d078cd30e493306ed86247e3a9
-          path: .gateway-src
-
-      - name: Configure Chromium for isolated GitHub runner
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          path = Path(".gateway-src/src/muse2api/drivers/browser/chromium.py")
-          source = path.read_text()
-          old = '''        if hasattr(os, "geteuid") and os.geteuid() == 0:
-                      args.insert(1, "--no-sandbox")
-          '''
-          new = '''                  # CI-only workaround for isolated GitHub-hosted runner.
-                  args.insert(1, "--no-sandbox")
-          '''
-          if old not in source:
-              raise SystemExit("Expected Chromium sandbox block not found.")
-          path.write_text(source.replace(old, new, 1))
-          PY
-
-      - name: Build Muse gateway
-        run: docker build -t muse2api-browser .gateway-src
-
-      - name: Start temporary Muse gateway
-        env:
-          MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
-        run: |
-          docker run -d --name muse2api \
-            -p 127.0.0.1:18610:18610 \
-            -e MUSE2API_HOST=0.0.0.0 \
-            -e MUSE2API_PORT=18610 \
-            -e MUSE2API_DRIVER=browser \
-            -e MUSE2API_SITE_URL=https://muse.ai \
-            -e MUSE2API_CHROMIUM_PATH=/usr/bin/chromium \
-            -e MUSE2API_HEADLESS=true \
-            -e MUSE2API_API_KEY="$MUSE2API_API_KEY" \
-            -e MUSE2API_ADMIN_KEY="$MUSE2API_API_KEY" \
-            muse2api-browser
-          for i in $(seq 1 40); do
-            if curl --silent --fail http://127.0.0.1:18610/healthz >/dev/null; then break; fi
-            sleep 3
-          done
-          curl --fail http://127.0.0.1:18610/healthz
-
-      - name: Import Muse session securely
-        env:
-          MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
-          MUSE_COOKIES_JSON: ${{ secrets.MUSE_COOKIES_JSON }}
-        run: |
-          python - <<'PY'
-          import json, os, requests
-          cookies = json.loads(os.environ["MUSE_COOKIES_JSON"])
-          if not isinstance(cookies, dict) or not cookies.get("hatch_sess") or not cookies.get("hatch_native_auth_device"):
-              raise SystemExit("Muse cookie JSON is missing required session fields.")
-          response = requests.post(
-              "http://127.0.0.1:18610/admin/accounts",
-              headers={"Authorization": "Bearer " + os.environ["MUSE2API_API_KEY"]},
-              json={"label": "muse-daily-primary", "cookies": cookies},
-              timeout=30,
-          )
-          response.raise_for_status()
-          print("Muse session imported into temporary runner.")
-          PY
-          curl --fail http://127.0.0.1:18610/readyz
-
-      - name: Generate seven topic-specific Muse visuals
-        env:
-          MUSE2API_BASE_URL: http://127.0.0.1:18610
-          MUSE2API_API_KEY: ${{ secrets.MUSE2API_API_KEY }}
-        run: python src/generate_muse_scenes.py
+      - name: Generate seven attributed documentary photographs
+        run: python src/generate_stock_scenes.py
 
       - name: Render complete documentary
         run: python src/render_documentary.py
@@ -185,11 +111,3 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Show Muse gateway logs if generation fails
-        if: failure()
-        run: |
-          if docker container inspect muse2api >/dev/null 2>&1; then
-            docker logs muse2api
-          else
-            echo "Muse gateway container was not created; see the earlier failed step."
-          fi
