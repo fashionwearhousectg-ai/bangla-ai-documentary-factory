@@ -69,11 +69,16 @@ JSON ছাড়া কিছু দেবে না:
     doc=json.loads(raw)
     scenes=doc.get("scenes",[])
     if len(scenes)!=7: raise SystemExit(f"Expected 7 scenes, received {len(scenes)}")
-    for i,s in enumerate(scenes,1):
-        if any(not isinstance(s.get(k),str) or len(s[k].strip())<20 for k in ["title","subtitle","narration","visual_description"]):
-            raise SystemExit(f"Scene {i} has missing/short content.")
-    words=sum(len(re.findall(r"\S+",s["narration"])) for s in scenes)
-    if words<950: raise SystemExit(f"Script too short ({words} words); refusing to publish a short episode.")
+    # Titles and subtitles are naturally short; validate each field according to its purpose.
+    for i, scene in enumerate(scenes,1):
+        limits={"title":3,"subtitle":1,"narration":100,"visual_description":20}
+        for field, minimum in limits.items():
+            value=scene.get(field)
+            if not isinstance(value,str) or len(value.strip())<minimum:
+                actual=len(value.strip()) if isinstance(value,str) else 0
+                raise SystemExit(f"Scene {i} field '{field}' is missing/too short (length={actual}, minimum={minimum}).")
+    words=sum(len(re.findall(r"\S+",scene["narration"])) for scene in scenes)
+    if words<950: raise SystemExit(f"Script too short ({words} words across 7 scenes); refusing to publish a short episode.")
     doc.update({"date":day,"slot":SLOTS[slot],"topic":doc.get("topic",category),"word_count":words})
     out=Path("output"); out.mkdir(exist_ok=True)
     (out/"cartoon.json").write_text(json.dumps(doc,ensure_ascii=False,indent=2),encoding="utf-8")
