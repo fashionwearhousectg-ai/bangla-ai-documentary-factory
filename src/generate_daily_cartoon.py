@@ -21,9 +21,9 @@ def main():
     category=CATEGORIES[(now.timetuple().tm_yday + SLOTS[slot]//5) % len(CATEGORIES)]
     key=os.environ.get("GEMINI_API_KEY","").strip()
     if not key: raise SystemExit("Missing GEMINI_API_KEY GitHub Actions secret.")
-    prompt=f"""
+    prompt="""
 তুমি বাংলা কার্টুন সিরিজের প্রধান গল্পকার ও তথ্য-যাচাই সম্পাদক।
-তারিখ {day}, বাংলাদেশ সময় {SLOTS[slot]}:০০, বিষয়শ্রেণি {category}।
+তারিখ __DAY__, বাংলাদেশ সময় __SLOT__:০০, বিষয়শ্রেণি __CATEGORY__।
 ৭-৮ মিনিটের একটি সম্পূর্ণ নতুন, আকর্ষণীয় বাংলা 2D কার্টুন গল্প বানাও। বিষয় হবে বাস্তব ঘটনা/ইতিহাস/সামাজিক সমস্যা/বিজ্ঞান অথবা শিক্ষামূলক কল্পকাহিনি। বাস্তব ঘটনা হলে তারিখ, নাম, সংখ্যা বা উদ্ধৃতি বানাবে না; নিশ্চিত না হলে সাধারণভাবে বলবে। শিশু ও পরিবারের উপযোগী, সহিংসতার গ্রাফিক বর্ণনা নয়।
 একটি স্থায়ী 2D cartoon cast রাখো: রাফি (১২ বছরের কৌতূহলী ছেলে, নীল জামা), মীরা (১২ বছরের বুদ্ধিমতী মেয়ে, হলুদ জামা), দাদু (সাদা চুল, চশমা, সবুজ পাঞ্জাবি)। গল্পের প্রয়োজনে পার্শ্বচরিত্র যোগ হতে পারে। প্রতিটি দৃশ্যে একই চরিত্রের পোশাক/চেহারা অপরিবর্তিত রাখবে।
 মোট ৭টি দৃশ্য, প্রতিটি narration ১৫০-১৮০ বাংলা শব্দ, মোট কমপক্ষে ১০৫০ শব্দ। সংলাপসহ স্বাভাবিক কথ্য বাংলা। প্রতিটি দৃশ্যের visual_description বাংলায় লিখবে যাতে 2D cartoon renderer দৃশ্যের বিষয় বুঝতে পারে।
@@ -39,6 +39,7 @@ JSON ছাড়া কিছু দেবে না:
 }
 শুরুতে শক্তিশালী হুক, মাঝখানে কৌতূহল ও আবেগ, শেষে অর্থপূর্ণ সমাধান/শিক্ষা। একই দিনের ১০/১৫/২০টার অন্য স্লটের বিষয় থেকে আলাদা বিষয় বেছে নাও। SEO description-এ ভিডিওর সারাংশ, শিক্ষণীয় দিক, এবং দর্শককে সাবস্ক্রাইব করার আহ্বান রাখো।
 """
+    prompt = prompt.replace("__DAY__", day).replace("__SLOT__", str(SLOTS[slot])).replace("__CATEGORY__", category)
     url="https://generativelanguage.googleapis.com/v1beta/models"
     mr=requests.get(url,params={"key":key},timeout=60); mr.raise_for_status()
     models=[m["name"] for m in mr.json().get("models",[]) if "generateContent" in m.get("supportedGenerationMethods",[]) and not any(x in m.get("name","").lower() for x in ["tts","audio","live","embedding","image"])]
