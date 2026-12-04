@@ -50,13 +50,14 @@ def main() -> int:
     deadline_seconds = args.timeout
     result = None
     task_id = None
-    # Muse occasionally marks an upstream task failed with "upstream replied
-    # with text only" instead of returning a video. Retry the whole generation
-    # request with bounded backoff; never treat text as a video artifact.
+    active_prompt = args.prompt
+    safe_fallback_used = False
+    # If Muse returns text instead of video, do not resubmit the rejected
+    # prompt. Switch once to a neutral archival-documentary treatment.
     for generation_attempt in range(1, 4):
         response = session.post(
             api_url(base, "/v1/videos"),
-            json={"prompt": args.prompt, "duration": args.duration, "size": args.size},
+            json={"prompt": active_prompt, "duration": args.duration, "size": args.size},
             timeout=60,
         )
         response.raise_for_status()
@@ -91,10 +92,31 @@ def main() -> int:
             if status in {"failed", "error", "cancelled", "interrupted"}:
                 error_text = str(result.get("error", "")).lower()
                 if "upstream replied with text only" in error_text:
+                    if not safe_fallback_used:
+                        safe_fallback_used = True
+                        active_prompt = (
+                            "Create a respectful, non-graphic historical documentary "
+                            "visual. Use only era-appropriate archival photographs, "
+                            "newspaper pages, handwritten documents, historical maps, "
+                            "wide landscape shots, buildings, cultural landmarks, "
+                            "memorial exteriors, and ordinary civilian street or home "
+                            "life. Use a calm observational camera, natural lighting, "
+                            "photorealistic documentary style, 16:9 composition. "
+                            "Do not depict conflict, physical harm, weapons, injuries, "
+                            "blood, death, or threatening action. Do not show readable "
+                            "generated text, captions, logos, or watermarks."
+                        )
+                        print(
+                            "MUSE_SAFE_PROMPT_FALLBACK: original prompt returned "
+                            "text only; submitting one neutral archival visual prompt.",
+                            flush=True,
+                        )
+                        retry_generation = True
+                        break
                     raise RuntimeError(
-                        "Muse refused this visual prompt and returned text instead "
-                        "of a video. The same prompt will not be retried; check that "
-                        "the scene uses non-violent, non-graphic imagery. "
+                        "Muse also returned text instead of video for the neutral "
+                        "archival fallback prompt. This is no longer being treated "
+                        "as a prompt-wording retry. "
                         f"Task details: {result}"
                     )
                 raise RuntimeError(f"Muse generation failed: {result}")
