@@ -25,8 +25,8 @@ async def main():
     if not source.exists():
         raise SystemExit(f"Voiceover source not found: {source}")
     paragraphs = paragraphs_from_file(source)
-    if len(paragraphs) != 7:
-        raise SystemExit(f"Expected 7 narration paragraphs/scenes, found {len(paragraphs)}. Update the scene map before rendering.")
+    if not paragraphs:
+        raise SystemExit("No narration paragraphs found.")
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
