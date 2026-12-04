@@ -8,6 +8,61 @@ from zoneinfo import ZoneInfo
 CATEGORIES = ["বাংলাদেশ ও বিশ্বের সাম্প্রতিক ঘটনা", "ইতিহাসের ঘটনা", "সামাজিক সচেতনতা", "বিজ্ঞান ও আবিষ্কার", "মানবিক ও অনুপ্রেরণামূলক ঘটনা", "রহস্য ও শিক্ষণীয় গল্প"]
 SLOTS = {"10": 10, "15": 15, "20": 20}
 
+
+def parse_gemini_json(response):
+    """Parse Gemini JSON safely; reject truncated or structurally invalid responses."""
+    data=response.json()
+    candidates=data.get("candidates") or []
+    if not candidates:
+        raise ValueError("Gemini response contains no candidates")
+    candidate=candidates[0]
+    finish=candidate.get("finishReason","UNKNOWN")
+    parts=candidate.get("content",{}).get("parts",[])
+    raw="".join(part.get("text","") for part in parts if isinstance(part,dict))
+    if not raw.strip():
+        raise ValueError(f"Gemini returned empty text (finishReason={finish})")
+    cleaned=raw.strip()
+    cleaned=re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", cleaned, flags=re.IGNORECASE)
+    try:
+        parsed=json.loads(cleaned)
+    except json.JSONDecodeError:
+        # Recover a complete JSON object if the model wrapped it in explanatory text.
+        first=cleaned.find("{")
+        last=cleaned.rfind("}")
+        if first >= 0 and last > first:
+            parsed=json.loads(cleaned[first:last+1])
+        else:
+            raise ValueError(f"Gemini returned malformed/truncated JSON (finishReason={finish}, chars={len(raw)}): {raw[-300:]}")
+    if not isinstance(parsed,dict):
+        raise ValueError("Gemini JSON root must be an object")
+    return parsed, raw, finish
+
+
+def request_json_repair(model, key, broken_text, finish_reason, retryable_http):
+    """Ask Gemini to repair malformed JSON without changing story meaning."""
+    repair_prompt = (
+        "তুমি JSON মেরামতকারী। নিচের অসম্পূর্ণ/ভুল JSON-কে বৈধ, সম্পূর্ণ JSON-এ ঠিক করো। "
+        "সব বাংলা লেখা ও গল্পের অর্থ অপরিবর্তিত রাখবে; কেবল JSON syntax ঠিক করবে। "
+        "কোনো ব্যাখ্যা বা markdown fence নয়। scenes ঠিক ৭টি থাকবে। "
+        "যদি শেষ অংশ কাটা থাকে, একই গল্পের স্বাভাবিক ধারাবাহিকতায় সেটি সম্পূর্ণ করবে। "
+        "শুধু বৈধ JSON ফেরত দেবে।\\n\\n"
+        + broken_text
+    )
+    payload={"contents":[{"parts":[{"text":repair_prompt}]}],
+             "generationConfig":{"responseMimeType":"application/json","temperature":0.1,"maxOutputTokens":8192}}
+    endpoint=f"https://generativelanguage.googleapis.com/v1beta/{model}:generateContent"
+    for attempt_no in range(1,3):
+        try:
+            rr=requests.post(endpoint,params={"key":key},json=payload,timeout=(20,240))
+            if rr.ok:
+                return parse_gemini_json(rr)
+            print(f"GEMINI_JSON_REPAIR_HTTP={rr.status_code} attempt={attempt_no}/2",flush=True)
+            if rr.status_code not in retryable_http: break
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError, ValueError) as exc:
+            print(f"GEMINI_JSON_REPAIR_RETRY={attempt_no}/2 error={type(exc).__name__}: {exc}",flush=True)
+        if attempt_no < 2: time.sleep(8*attempt_no)
+    return None
+
 def main():
     import argparse
     p=argparse.ArgumentParser()
@@ -93,8 +148,17 @@ JSON ছাড়া কিছু দেবে না:
             break
     if response is None:
         raise SystemExit("All listed non-legacy Gemini text models failed. Check the API key/project model access and quota in Google AI Studio.")
-    raw=response.json()["candidates"][0]["content"]["parts"][0]["text"]
-    doc=json.loads(raw)
+    try:
+        doc, raw, finish_reason=parse_gemini_json(response)
+        print(f"GEMINI_JSON_VALID finishReason={finish_reason}",flush=True)
+    except ValueError as exc:
+        print(f"GEMINI_JSON_INVALID={exc}",flush=True)
+        repaired=request_json_repair(selected_model,key,raw if "raw" in locals() else response.text,
+                                     "MALFORMED",retryable_http)
+        if repaired is None:
+            raise SystemExit("Gemini response was not valid JSON and automatic JSON repair failed.")
+        doc, raw, finish_reason=repaired
+        print(f"GEMINI_JSON_REPAIRED finishReason={finish_reason}",flush=True)
     scenes=doc.get("scenes",[])
     if len(scenes)!=7: raise SystemExit(f"Expected 7 scenes, received {len(scenes)}")
     words=sum(len(re.findall(r"\S+",str(scene.get("narration","")))) for scene in scenes)
@@ -124,7 +188,10 @@ JSON ছাড়া কিছু দেবে না:
                 print(f"GEMINI_REPAIR_RETRY={repair_try}/2 error={type(exc).__name__}",flush=True)
             if repair_try < 2: time.sleep(8*repair_try)
         if repaired is not None:
-            repaired_doc=json.loads(repaired.json()["candidates"][0]["content"]["parts"][0]["text"])
+            try:
+                repaired_doc, _, _=parse_gemini_json(repaired)
+            except ValueError as exc:
+                raise SystemExit(f"Expanded script response was invalid JSON: {exc}")
             if len(repaired_doc.get("scenes",[])) == 7:
                 doc=repaired_doc
                 scenes=doc["scenes"]
