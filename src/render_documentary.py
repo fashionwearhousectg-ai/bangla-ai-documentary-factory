@@ -229,7 +229,7 @@ def render_photo(scene,t,base):
     d.text((1005,80),scene["fact"],font=FONT_LABEL,fill=(255,222,157,255),anchor="mm")
     return im.convert("RGB")
 
-\n
+
 def render_generic(scene,t):
     """Neutral cinematic motion background when no suitable licensed still is found."""
     im=Image.new("RGB",(W,H))
@@ -254,7 +254,7 @@ def render_generic(scene,t):
     d.text((1005,80),scene["fact"],font=FONT_LABEL,fill=(255,222,157,255),anchor="mm")
     return im
 
-\ndef render_scene(index,scene,audio):
+def render_scene(index,scene,audio):
     target=WORK/f"scene-{index:02d}.mp4"
     seconds=duration(audio)
 
@@ -345,7 +345,8 @@ def main():
     if not music.exists():
         raise SystemExit("Missing original instrumental bed. Run src/generate_ambient_music.py before rendering.")
     run(["ffmpeg","-y","-i",str(joined),"-i",str(music),"-filter_complex","[0:a]loudnorm=I=-16:TP=-1.5:LRA=11[voice];[1:a]volume=0.75,lowpass=f=1200[bg];[voice][bg]amix=inputs=2:duration=first:dropout_transition=3:weights=1 0.25:normalize=0,alimiter=limit=0.95[a]","-map","0:v:0","-map","[a]","-c:v","copy","-c:a","aac","-b:a","160k","-movflags","+faststart",str(OUT)])
-    with (ROOT/"output"/"CREDITS.txt").open("a",encoding="utf-8") as credits:\n        credits.write("\\nNarration: Bengali text-to-speech generated with Edge TTS.\\nMusic: original ambient instrumental generated for this episode.\\n")
+    with (ROOT/"output"/"CREDITS.txt").open("a",encoding="utf-8") as credits:
+        credits.write("\nNarration: Bengali text-to-speech generated with Edge TTS.\nMusic: original ambient instrumental generated for this episode.\n")
     print(f"VIDEO READY: {OUT} | {OUT.stat().st_size} bytes | {total:.1f}s")
 
 if __name__=="__main__":
