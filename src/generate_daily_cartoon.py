@@ -69,9 +69,11 @@ JSON ছাড়া কিছু দেবে না:
     doc=json.loads(raw)
     scenes=doc.get("scenes",[])
     if len(scenes)!=7: raise SystemExit(f"Expected 7 scenes, received {len(scenes)}")
-    # Titles and subtitles are naturally short; validate each field according to its purpose.
+    # Subtitles are intentionally disabled: the finished video must contain no on-screen text.
+    # Normalize omitted/null subtitle fields instead of failing the whole generation.
     for i, scene in enumerate(scenes,1):
-        limits={"title":3,"subtitle":1,"narration":100,"visual_description":20}
+        scene["subtitle"] = ""
+        limits={"title":3,"narration":100,"visual_description":20}
         for field, minimum in limits.items():
             value=scene.get(field)
             if not isinstance(value,str) or len(value.strip())<minimum:
