@@ -42,11 +42,29 @@ JSON ছাড়া কিছু দেবে না:
     prompt = prompt.replace("__DAY__", day).replace("__SLOT__", str(SLOTS[slot])).replace("__CATEGORY__", category)
     url="https://generativelanguage.googleapis.com/v1beta/models"
     mr=requests.get(url,params={"key":key},timeout=60); mr.raise_for_status()
-    models=[m["name"] for m in mr.json().get("models",[]) if "generateContent" in m.get("supportedGenerationMethods",[]) and not any(x in m.get("name","").lower() for x in ["tts","audio","live","embedding","image"])]
-    if not models: raise SystemExit("No text-generation Gemini model available for this API key.")
-    preferred=next((m for hint in ["gemini-2.5-flash-lite","gemini-2.5-flash","gemini-2.0-flash"] for m in models if hint in m),models[0])
-    response=requests.post(f"https://generativelanguage.googleapis.com/v1beta/{preferred}:generateContent",params={"key":key},json={"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseMimeType":"application/json","temperature":0.85,"maxOutputTokens":8192}},timeout=180)
-    response.raise_for_status()
+    models=[m["name"] for m in mr.json().get("models",[]) if "generateContent" in m.get("supportedGenerationMethods",[]) and not any(x in m.get("name","").lower() for x in ["tts","audio","live","embedding","image","gemini-2.5","gemini-2.0"])]
+    if not models: raise SystemExit("No supported non-legacy Gemini text model available for this API key. Check Google AI Studio model access.")
+    # Prefer current Flash-family models, but try other listed text models if an account-specific 404/403 occurs.
+    def model_rank(name):
+        n=name.lower()
+        for i,hint in enumerate(["gemini-3.5-flash-lite","gemini-3.8-flash","gemini-3.5-flash","gemini-3.1-flash-lite","gemini-3.1-flash"]):
+            if hint in n: return i
+        return 100
+    candidates=sorted(models,key=model_rank)
+    payload={"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseMimeType":"application/json","temperature":0.85,"maxOutputTokens":8192}}
+    response=None
+    for model in candidates:
+        endpoint=f"https://generativelanguage.googleapis.com/v1beta/{model}:generateContent"
+        attempt=requests.post(endpoint,params={"key":key},json=payload,timeout=180)
+        if attempt.ok:
+            response=attempt
+            print(f"GEMINI_MODEL_SELECTED={model}")
+            break
+        print(f"GEMINI_MODEL_UNAVAILABLE={model} HTTP={attempt.status_code}")
+        if attempt.status_code not in (400,403,404,429,500,502,503,504):
+            attempt.raise_for_status()
+    if response is None:
+        raise SystemExit("All listed non-legacy Gemini text models failed. Check the API key/project model access and quota in Google AI Studio.")
     raw=response.json()["candidates"][0]["content"]["parts"][0]["text"]
     doc=json.loads(raw)
     scenes=doc.get("scenes",[])
