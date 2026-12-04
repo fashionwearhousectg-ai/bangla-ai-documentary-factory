@@ -4,7 +4,7 @@ import json, math, subprocess
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-W,H,FPS=1280,720,12
+W,H,FPS=1280,720,30
 AUDIO=Path("output/audio/scenes")
 WORK=Path("output/cartoon-work")
 OUT=Path("output/cartoon.mp4")
@@ -194,7 +194,7 @@ def render_scene(scene,index,audio,speed,target):
     except Exception:
         proc.kill(); raise
     if proc.wait()!=0: raise RuntimeError(f"FFmpeg failed while rendering animated scene {index+1}")
-    print(f"ANIMATED_2D_SCENE_READY {index+1}/7 frames={frames} duration={duration:.1f}s")
+    print(f"ANIMATED_2D_SCENE_READY {index+1}/7 frames={frames} duration={duration:.1f}s fps={FPS}")
 
 def main():
     doc=json.loads(Path("output/cartoon.json").read_text(encoding="utf-8"))
@@ -203,7 +203,7 @@ def main():
     for audio in audio_files:
         if not audio.exists(): raise SystemExit(f"Missing narration {audio}")
     total_audio=sum(seconds(audio) for audio in audio_files)
-    speed=max(1.0,total_audio/535.0)
+    speed=max(1.0,total_audio/475.0)
     if speed>1.12: raise SystemExit(f"Narration is too long to fit safely ({total_audio:.1f}s); regenerate a shorter script.")
     print(f"NARRATION_TOTAL_SECONDS={total_audio:.1f} AUDIO_SPEED_FACTOR={speed:.4f}")
     for i,scene in enumerate(doc["scenes"]):
