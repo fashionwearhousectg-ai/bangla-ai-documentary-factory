@@ -208,12 +208,48 @@ def render_art(theme,t,scene):
         d.text((1005,80),scene["fact"],font=FONT_LABEL,fill=(255,222,157,int(255*fact_alpha)),anchor="mm")
     return im.convert("RGB")
 
-def render_scene(index,scene,audio):
+
+def render_photo(scene,t,image_path):
+    """Animate a sourced still with a subtle Ken Burns zoom and pan."""
+    from PIL import ImageOps
+    with Image.open(image_path) as source:
+        base=ImageOps.fit(source.convert("RGB"),(W,H),method=Image.Resampling.LANCZOS)
+    zoom=1.0+min(0.10,t/100.0)
+    cw=max(1,int(W/zoom)); ch=max(1,int(H/zoom))
+    left=int(max(0,W-cw)*min(1.0,t/35.0)); top=max(0,(H-ch)//2)
+    im=base.crop((left,top,left+cw,top+ch)).resize((W,H),Image.Resampling.LANCZOS).convert("RGBA")
+    d=ImageDraw.Draw(im,"RGBA")
+    d.rectangle((0,0,W,125),fill=(0,0,0,45)); d.rectangle((0,560,W,H),fill=(0,0,0,145))
+    d.rounded_rectangle((55,590,1225,700),radius=18,fill=(2,16,27,205),outline=(79,167,184,130),width=2)
+    d.text((78,610),scene["title"],font=FONT,fill=(255,255,255,255),stroke_width=2,stroke_fill=(0,0,0,170))
+    d.text((78,665),scene["sub"],font=FONT_SMALL,fill=(174,224,234,235))
+    d.rounded_rectangle((790,48,1220,112),radius=14,fill=(1,22,34,190),outline=(255,196,111,170),width=2)
+    d.text((1005,80),scene["fact"],font=FONT_LABEL,fill=(255,222,157,255),anchor="mm")
+    return im.convert("RGB")
+
+\ndef render_scene(index,scene,audio):
     target=WORK/f"scene-{index:02d}.mp4"
     seconds=duration(audio)
 
     # Prefer the scene-matched Muse AI clip when available. Loop the short clip
     # under its own narration, then add Bengali title/fact typography.
+    stock_image=Path("output")/"stock-scenes"/f"scene-{index:02d}.jpg"
+    if stock_image.exists():
+        frames=max(1,math.ceil(seconds*FPS))
+        cmd=["ffmpeg","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","-","-an","-c:v","libx264","-preset","fast","-crf","21","-pix_fmt","yuv420p","-movflags","+faststart",str(target)]
+        proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
+        try:
+            for n in range(frames): proc.stdin.write(render_photo(scene,n/FPS,stock_image).tobytes())
+            proc.stdin.close(); code=proc.wait()
+            if code: raise subprocess.CalledProcessError(code,cmd)
+        except Exception:
+            proc.kill(); raise
+        mux=WORK/f"mux-{index:02d}.mp4"
+        run(["ffmpeg","-y","-i",str(target),"-i",str(audio),"-shortest","-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac","-b:a","160k","-movflags","+faststart",str(mux)])
+        target.unlink(); mux.replace(target)
+        print(f"Scene {index}: Commons photograph with cinematic motion | {seconds:.1f}s")
+        return target
+
     muse_clip=Path("output")/"muse-scenes"/f"scene-{index:02d}.mp4"
     if muse_clip.exists():
         overlay=WORK/f"overlay-{index:02d}.png"
