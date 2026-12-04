@@ -4,7 +4,7 @@ from pathlib import Path
 
 import edge_tts
 
-VOICE = "bn-BD-PradeepNeural"
+VOICE = "bn-BD-NabanitaNeural"
 
 
 def paragraphs_from_file(path: Path):
@@ -17,8 +17,8 @@ async def main():
     parser.add_argument("--input", default="input/first-documentary-voiceover.txt")
     parser.add_argument("--output-dir", default="output/audio/scenes")
     parser.add_argument("--voice", default=VOICE)
-    parser.add_argument("--rate", default="-8%")
-    parser.add_argument("--pitch", default="-5Hz")
+    parser.add_argument("--rate", default="-2%")
+    parser.add_argument("--pitch", default="+1Hz")
     args = parser.parse_args()
 
     source = Path(args.input)
