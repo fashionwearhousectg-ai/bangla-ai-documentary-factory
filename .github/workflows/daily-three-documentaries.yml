@@ -62,15 +62,15 @@ jobs:
 
       - name: Generate free Bengali narration
         run: |
-          python src/generate_scene_voiceovers.py --input output/voiceover.txt --output-dir output/audio/scenes --voice bn-BD-PradeepNeural --rate=-4% --pitch=-1Hz
+          python src/generate_scene_voiceovers.py --input output/voiceover.txt --output-dir output/audio/scenes --voice bn-BD-NabanitaNeural --rate=-2% --pitch=+1Hz
 
       - name: Create original background music
         run: python src/generate_ambient_music.py
 
-      - name: Render 2D cartoon episode
+      - name: Render fully animated 2D cartoon episode (no on-screen text)
         run: python src/render_cartoon.py
 
-      - name: Generate custom thumbnail
+      - name: Generate professional story-specific thumbnail
         run: python src/generate_cartoon_thumbnail.py
 
       - name: Validate duration before public upload
