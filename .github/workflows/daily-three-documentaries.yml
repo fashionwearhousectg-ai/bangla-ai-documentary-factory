@@ -47,6 +47,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install requests edge-tts pillow numpy google-api-python-client google-auth-httplib2 google-auth-oauthlib
 
+      - name: Check Python syntax before spending API quota
+        run: python -m py_compile src/generate_daily_cartoon.py src/generate_scene_voiceovers.py src/generate_ambient_music.py src/render_cartoon.py src/generate_cartoon_thumbnail.py src/upload_youtube.py
+
       - name: Generate a new Bangla cartoon story
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
