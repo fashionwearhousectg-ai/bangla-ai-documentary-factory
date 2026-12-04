@@ -26,7 +26,7 @@ def main():
 তারিখ __DAY__, বাংলাদেশ সময় __SLOT__:০০, বিষয়শ্রেণি __CATEGORY__।
 ৭-৮ মিনিটের একটি সম্পূর্ণ নতুন, আকর্ষণীয় বাংলা 2D কার্টুন গল্প বানাও। বিষয় হবে বাস্তব ঘটনা/ইতিহাস/সামাজিক সমস্যা/বিজ্ঞান অথবা শিক্ষামূলক কল্পকাহিনি। বাস্তব ঘটনা হলে তারিখ, নাম, সংখ্যা বা উদ্ধৃতি বানাবে না; নিশ্চিত না হলে সাধারণভাবে বলবে। শিশু ও পরিবারের উপযোগী, সহিংসতার গ্রাফিক বর্ণনা নয়।
 একটি স্থায়ী 2D cartoon cast রাখো: রাফি (১২ বছরের কৌতূহলী ছেলে, নীল জামা), মীরা (১২ বছরের বুদ্ধিমতী মেয়ে, হলুদ জামা), দাদু (সাদা চুল, চশমা, সবুজ পাঞ্জাবি)। গল্পের প্রয়োজনে পার্শ্বচরিত্র যোগ হতে পারে। প্রতিটি দৃশ্যে একই চরিত্রের পোশাক/চেহারা অপরিবর্তিত রাখবে।
-মোট ৭টি দৃশ্য, প্রতিটি narration ১৫০-১৮০ বাংলা শব্দ, মোট কমপক্ষে ১০৫০ শব্দ। সংলাপসহ খুব স্বাভাবিক, সহজ ও শুদ্ধ কথ্য বাংলা ব্যবহার করবে। অপ্রচলিত/কঠিন শব্দ, ইংরেজি মিশ্রণ, জড়ানো বাক্য, ভুল বিভক্তি ও উচ্চারণে বিভ্রান্তিকর শব্দ এড়িয়ে চলবে। সংলাপগুলো ছোট বাক্যে লিখবে; যতিচিহ্ন দিয়ে স্বাভাবিক বিরতি দেবে। প্রতিটি narration একবার মনে মনে পড়ে ভাষাগত ভুল সংশোধন করবে। ভিডিওর দৃশ্যে কোনো লেখা, শিরোনাম, সাবটাইটেল, ক্যাপশন, সাইনবোর্ড বা অক্ষর থাকবে না। প্রতিটি দৃশ্যের visual_description বাংলায় লিখবে যাতে 2D cartoon renderer দৃশ্যের বিষয় বুঝতে পারে।
+মোট ৭টি দৃশ্য, প্রতিটি narration ১৭৫-১৯০ বাংলা শব্দ লেখো; সাতটি দৃশ্য মিলিয়ে লক্ষ্য ১২২৫-১৩৩০ শব্দ। কোনো দৃশ্য সংক্ষিপ্ত করবে না। সংলাপসহ খুব স্বাভাবিক, সহজ ও শুদ্ধ কথ্য বাংলা ব্যবহার করবে। অপ্রচলিত/কঠিন শব্দ, ইংরেজি মিশ্রণ, জড়ানো বাক্য, ভুল বিভক্তি ও উচ্চারণে বিভ্রান্তিকর শব্দ এড়িয়ে চলবে। সংলাপগুলো ছোট বাক্যে লিখবে; যতিচিহ্ন দিয়ে স্বাভাবিক বিরতি দেবে। প্রতিটি narration একবার মনে মনে পড়ে ভাষাগত ভুল সংশোধন করবে। ভিডিওর দৃশ্যে কোনো লেখা, শিরোনাম, সাবটাইটেল, ক্যাপশন, সাইনবোর্ড বা অক্ষর থাকবে না। প্রতিটি দৃশ্যের visual_description বাংলায় লিখবে যাতে 2D cartoon renderer দৃশ্যের বিষয় বুঝতে পারে।
 JSON ছাড়া কিছু দেবে না:
 {
 "title":"সর্বোচ্চ ৯০ অক্ষরের বাংলা শিরোনাম",
@@ -67,6 +67,7 @@ JSON ছাড়া কিছু দেবে না:
     candidates=sorted(models,key=model_rank)
     payload={"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseMimeType":"application/json","temperature":0.85,"maxOutputTokens":8192}}
     response=None
+    selected_model=None
     # Bounded retries prevent transient Gemini outages from aborting the whole job.
     retryable_http=(429,500,502,503,504)
     for model in candidates[:4]:
@@ -76,6 +77,7 @@ JSON ছাড়া কিছু দেবে না:
                 attempt=requests.post(endpoint,params={"key":key},json=payload,timeout=(20,240))
                 if attempt.ok:
                     response=attempt
+                    selected_model=model
                     print(f"GEMINI_MODEL_SELECTED={model}",flush=True)
                     break
                 print(f"GEMINI_MODEL_UNAVAILABLE={model} HTTP={attempt.status_code} ATTEMPT={attempt_no}/2",flush=True)
@@ -95,8 +97,41 @@ JSON ছাড়া কিছু দেবে না:
     doc=json.loads(raw)
     scenes=doc.get("scenes",[])
     if len(scenes)!=7: raise SystemExit(f"Expected 7 scenes, received {len(scenes)}")
+    words=sum(len(re.findall(r"\\S+",str(scene.get("narration","")))) for scene in scenes)
+    # Automatically expand an under-length first draft before failing the publishing gate.
+    if words < 1050:
+        print(f"SHORT_DRAFT_REPAIR_REQUIRED words={words}; requesting expanded narration",flush=True)
+        repair_prompt = (
+            "নিচের JSON গল্পটি সম্পাদনা করে ঠিক ৭টি দৃশ্য বজায় রেখে প্রতিটি narration ১৭৫-১৯০ বাংলা শব্দে "
+            "বিস্তৃত করো। মোট narration কমপক্ষে ১২২৫ শব্দ হবে। কাহিনি, চরিত্র, ঘটনা ও দৃশ্যের ধারাবাহিকতা "
+            "অপরিবর্তিত রাখবে; অপ্রয়োজনীয় পুনরাবৃত্তি নয়। স্বাভাবিক, শুদ্ধ কথ্য বাংলা ব্যবহার করবে। "
+            "কোনো অন-স্ক্রিন লেখা/সাবটাইটেল/ক্যাপশন যোগ করবে না। শুধু সম্পূর্ণ JSON ফেরত দেবে।\\n\\n"
+            + json.dumps(doc, ensure_ascii=False)
+        )
+        repair_payload={"contents":[{"parts":[{"text":repair_prompt}]}],
+                        "generationConfig":{"responseMimeType":"application/json","temperature":0.55,"maxOutputTokens":8192}}
+        repair_url=f"https://generativelanguage.googleapis.com/v1beta/{selected_model}:generateContent"
+        repaired=None
+        for repair_try in range(1,3):
+            try:
+                rr=requests.post(repair_url,params={"key":key},json=repair_payload,timeout=(20,240))
+                if rr.ok:
+                    repaired=rr
+                    break
+                print(f"GEMINI_REPAIR_HTTP={rr.status_code} attempt={repair_try}/2",flush=True)
+                if rr.status_code not in retryable_http: break
+            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+                print(f"GEMINI_REPAIR_RETRY={repair_try}/2 error={type(exc).__name__}",flush=True)
+            if repair_try < 2: time.sleep(8*repair_try)
+        if repaired is not None:
+            repaired_doc=json.loads(repaired.json()["candidates"][0]["content"]["parts"][0]["text"])
+            if len(repaired_doc.get("scenes",[])) == 7:
+                doc=repaired_doc
+                scenes=doc["scenes"]
+                words=sum(len(re.findall(r"\\S+",str(scene.get("narration","")))) for scene in scenes)
+                print(f"EXPANDED_DRAFT_WORDS={words}",flush=True)
+    if len(scenes)!=7: raise SystemExit(f"Expected 7 scenes, received {len(scenes)}")
     # Subtitles are intentionally disabled: the finished video must contain no on-screen text.
-    # Normalize omitted/null subtitle fields instead of failing the whole generation.
     for i, scene in enumerate(scenes,1):
         scene["subtitle"] = ""
         limits={"title":3,"narration":100,"visual_description":20}
@@ -105,8 +140,10 @@ JSON ছাড়া কিছু দেবে না:
             if not isinstance(value,str) or len(value.strip())<minimum:
                 actual=len(value.strip()) if isinstance(value,str) else 0
                 raise SystemExit(f"Scene {i} field '{field}' is missing/too short (length={actual}, minimum={minimum}).")
-    words=sum(len(re.findall(r"\S+",scene["narration"])) for scene in scenes)
-    if words<950: raise SystemExit(f"Script too short ({words} words across 7 scenes); refusing to publish a short episode.")
+    scene_words=[len(re.findall(r"\\S+",scene["narration"])) for scene in scenes]
+    words=sum(scene_words)
+    if words<1050 or min(scene_words)<140:
+        raise SystemExit(f"Script too short ({words} total; per-scene={scene_words}); refusing to publish an episode below narration length requirements.")
     doc.update({"date":day,"slot":SLOTS[slot],"topic":doc.get("topic",category),"word_count":words})
     out=Path("output"); out.mkdir(exist_ok=True)
     (out/"cartoon.json").write_text(json.dumps(doc,ensure_ascii=False,indent=2),encoding="utf-8")
