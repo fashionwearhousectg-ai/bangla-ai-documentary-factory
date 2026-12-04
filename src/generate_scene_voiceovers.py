@@ -19,12 +19,7 @@ async def synthesize(text, output, voice, rate, pitch):
     last_error = None
     for attempt in range(1, 5):
         try:
-            communicate = edge_tts.Communicate(
-                text=text,
-                voice=voice,
-                rate=rate,
-                pitch=pitch,
-            )
+            communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
             await communicate.save(str(output))
             if output.exists() and output.stat().st_size >= 1000:
                 return
@@ -42,39 +37,60 @@ async def synthesize(text, output, voice, rate, pitch):
 
 async def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--story-json", default="output/cartoon.json")
+    parser.add_argument("--story-json", default=None)
+    parser.add_argument("--input", default=None, help="Legacy text input; one paragraph per scene")
     parser.add_argument("--output-dir", default="output/audio/scenes")
     parser.add_argument("--voice", default=VOICE)
     parser.add_argument("--rate", default="-2%")
     parser.add_argument("--pitch", default="+1Hz")
     args = parser.parse_args()
 
-    story_path = Path(args.story_json)
-    if not story_path.exists():
-        raise SystemExit(f"Story JSON not found: {story_path}")
-    story = json.loads(story_path.read_text(encoding="utf-8"))
-    scenes = story.get("scenes")
-    if not isinstance(scenes, list) or len(scenes) < 3:
-        raise SystemExit("Story JSON must contain at least three scenes")
+    if args.story_json:
+        story_path = Path(args.story_json)
+        if not story_path.exists():
+            raise SystemExit(f"Story JSON not found: {story_path}")
+        story = json.loads(story_path.read_text(encoding="utf-8"))
+        raw_scenes = story.get("scenes")
+        if not isinstance(raw_scenes, list) or len(raw_scenes) < 3:
+            raise SystemExit("Story JSON must contain at least three scenes")
+        narrations = [clean_narration(scene.get("narration", "")) for scene in raw_scenes]
+        source_mode = "story-json"
+    elif args.input:
+        source = Path(args.input)
+        if not source.exists():
+            raise SystemExit(f"Voiceover source not found: {source}")
+        raw = source.read_text(encoding="utf-8").strip()
+        narrations = [clean_narration(part) for part in re.split(r"\n\s*\n", raw) if part.strip()]
+        source_mode = "legacy-text"
+    else:
+        story_path = Path("output/cartoon.json")
+        if not story_path.exists():
+            raise SystemExit("Provide --story-json or --input")
+        story = json.loads(story_path.read_text(encoding="utf-8"))
+        raw_scenes = story.get("scenes")
+        if not isinstance(raw_scenes, list) or len(raw_scenes) < 3:
+            raise SystemExit("Story JSON must contain at least three scenes")
+        narrations = [clean_narration(scene.get("narration", "")) for scene in raw_scenes]
+        source_mode = "story-json-default"
+
+    if len(narrations) < 1 or any(not text for text in narrations):
+        raise SystemExit("Narration source contains an empty scene; refusing incomplete audio generation")
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    # Remove old numbered tracks so a retry can never mix episodes or counts.
+    # Prevent stale tracks from a previous run being mixed into this episode.
     for old_file in output_dir.glob("scene-*.mp3"):
         old_file.unlink()
 
-    print(f"TTS_SCENE_COUNT={len(scenes)}", flush=True)
-    for index, scene in enumerate(scenes, start=1):
-        narration = clean_narration(scene.get("narration", ""))
-        if not narration:
-            raise SystemExit(f"Scene {index} has empty narration; refusing to create an incomplete episode")
+    print(f"TTS_SOURCE={source_mode} TTS_SCENE_COUNT={len(narrations)}", flush=True)
+    for index, narration in enumerate(narrations, start=1):
         output = output_dir / f"scene-{index:02d}.mp3"
         await synthesize(narration, output, args.voice, args.rate, args.pitch)
-        print(f"Generated narration scene {index}/{len(scenes)}: {output} ({output.stat().st_size} bytes)", flush=True)
+        print(f"Generated narration scene {index}/{len(narrations)}: {output} ({output.stat().st_size} bytes)", flush=True)
 
     generated = sorted(output_dir.glob("scene-*.mp3"))
-    if len(generated) != len(scenes):
-        raise SystemExit(f"Narration track count mismatch: expected {len(scenes)}, generated {len(generated)}")
+    if len(generated) != len(narrations):
+        raise SystemExit(f"Narration track count mismatch: expected {len(narrations)}, generated {len(generated)}")
     print(f"TTS_COMPLETE tracks={len(generated)}", flush=True)
 
 
