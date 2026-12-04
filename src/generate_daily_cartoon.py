@@ -106,21 +106,21 @@ def main():
         base = """
 তুমি বাংলা শিশু-কিশোর কার্টুনের সংলাপ-লেখক। গল্পের বিষয়: """ + str(plan.get("topic",category)) + """।
 স্থায়ী চরিত্র: রাফি (১২, নীল জামা), মীরা (১২, হলুদ জামা), দাদু (সাদা চুল, চশমা, সবুজ পাঞ্জাবি)।
-এটি মোট "+str(len(beats))+" দৃশ্যের """ + str(i) + """ নম্বর দৃশ্য।
+এটি মোট """ + str(len(beats)) + """ দৃশ্যের """ + str(i) + """ নম্বর দৃশ্য।
 দৃশ্যের নাম: """ + str(beat.get("title","দৃশ্য "+str(i))) + """
 এই দৃশ্যের ঘটনা: """ + str(beat.get("beat","")) + """
 আগের দৃশ্যের শেষ অবস্থা: """ + previous + """
 আগের দৃশ্যের সঙ্গে স্বাভাবিক যোগ থাকবে এবং পরের দৃশ্যের কৌতূহল তৈরি করবে।
 এই দৃশ্যের ঘটনা সম্পূর্ণ ও স্বাভাবিকভাবে বোঝাতে যতটুকু narration প্রয়োজন ততটুকুই লিখবে। কোনো নির্দিষ্ট শব্দসংখ্যা, বাক্যসংখ্যা বা দৈর্ঘ্যের বাধ্যবাধকতা নেই। বড় ঘটনা বা গুরুত্বপূর্ণ ব্যাখ্যা থাকলে বিস্তারিত বলবে; অপ্রয়োজনীয় কথা যোগ করবে না। সহজ, শুদ্ধ, স্বাভাবিক কথ্য বাংলা; ছোট বাক্য ও স্বাভাবিক সংলাপ ব্যবহার করবে। পুনরাবৃত্তি নয়।
 visual_description-এ চরিত্রের অবস্থান, কাজ, আবেগ, পরিবেশ ও গতিশীলতা স্পষ্ট করবে। কোনো লেখা, অক্ষর, সাইনবোর্ড, সাবটাইটেল বা ক্যাপশন থাকবে না।
-শুধু JSON: {"title":"দৃশ্যের নাম","narration":"৯৪-৯৮ শব্দের ভয়েসওভার","visual_description":"বিস্তারিত 2D cartoon দৃশ্য নির্দেশনা"}
+শুধু JSON: {"title":"দৃশ্যের নাম","narration":"এই দৃশ্যের জন্য পূর্ণাঙ্গ ভয়েসওভার","visual_description":"বিস্তারিত 2D cartoon দৃশ্য নির্দেশনা"}
 """
         accepted = None
         last_count = -1
         for attempt in range(1, 5):
             prompt = base
             if last_count >= 0:
-                prompt += "\nআগেরবার শব্দসংখ্যা " + str(last_count) + " ছিল। এবার ৯৪-৯৮ শব্দ লিখে নিজে গুনে নিশ্চিত করো।"
+                prompt += "\nআগেরবার narration-এর শব্দসংখ্যা " + str(last_count) + " ছিল। এবার দৃশ্যের ঘটনা সম্পূর্ণভাবে বোঝাতে প্রয়োজনীয় দৈর্ঘ্যে narration লিখো; কোনো নির্দিষ্ট শব্দসীমা নেই।"
             try:
                 item = ask(models, key, prompt, 0.55, 1800)
                 narration = item.get("narration", "")
@@ -140,7 +140,7 @@ visual_description-এ চরিত্রের অবস্থান, কাজ
         accepted["subtitle"] = ""
         scenes.append(accepted)
         previous = accepted["narration"][-450:]
-        print("SCENE_ACCEPTED=" + str(i) + "/7 words=" + str(count_words(accepted["narration"])), flush=True)
+        print("SCENE_ACCEPTED=" + str(i) + "/" + str(len(beats)) + " words=" + str(count_words(accepted["narration"])), flush=True)
 
     counts = [count_words(s["narration"]) for s in scenes]
     total = sum(counts)
