@@ -79,17 +79,26 @@ def draw_frame(scene,idx,t,doc):
 def main():
     doc=json.loads(Path("output/cartoon.json").read_text(encoding="utf-8"))
     WORK.mkdir(parents=True,exist_ok=True); clips=[]
-    for i,scene in enumerate(doc["scenes"]):
-        audio=AUDIO/f"scene-{i+1:02d}.mp3"
+    audio_files=[AUDIO/f"scene-{i+1:02d}.mp3" for i in range(len(doc["scenes"]))]
+    for audio in audio_files:
         if not audio.exists(): raise SystemExit(f"Missing narration {audio}")
-        secs=seconds(audio); target=WORK/f"scene-{i+1:02d}.mp4"
+    total_audio=sum(seconds(audio) for audio in audio_files)
+    # Keep the complete narration while fitting the episode under the 9-minute upload limit.
+    # A small uniform speed-up is preferable to abruptly cutting off the final scene.
+    speed=max(1.0,total_audio/535.0)
+    if speed>1.12:
+        raise SystemExit(f"Narration is too long to fit safely ({total_audio:.1f}s); regenerate a shorter script.")
+    print(f"NARRATION_TOTAL_SECONDS={total_audio:.1f} AUDIO_SPEED_FACTOR={speed:.4f}")
+    for i,scene in enumerate(doc["scenes"]):
+        audio=audio_files[i]
+        secs=seconds(audio)/speed; target=WORK/f"scene-{i+1:02d}.mp4"
         still=WORK/f"scene-{i+1:02d}.png"
         draw_frame(scene,i,0,doc).save(still)
         # Render one reusable illustration with a gentle zoom; this keeps
         # long episodes practical on free hosted runners.
         run(["ffmpeg","-y","-loop","1","-framerate",str(FPS),"-i",str(still),"-i",str(audio),
              "-vf",f"zoompan=z='min(zoom+0.00012,1.06)':d=1:s={W}x{H}:fps={FPS},format=yuv420p",
-             "-t",f"{secs:.3f}","-map","0:v:0","-map","1:a:0","-c:v","libx264","-preset","ultrafast",
+             "-t",f"{secs:.3f}","-map","0:v:0","-map","1:a:0","-af",f"atempo={speed:.6f}","-c:v","libx264","-preset","ultrafast",
              "-crf","25","-c:a","aac","-b:a","128k","-shortest",str(target)])
         clips.append(target)
         print(f"CARTOON_SCENE_READY {i+1}/7 {secs:.1f}s")
