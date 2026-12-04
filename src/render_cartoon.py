@@ -125,17 +125,49 @@ def draw_prop(d,scene,t):
         pulse=10+int(5*math.sin(t*3))
         d.ellipse((1010-pulse,350-pulse,1090+pulse,430+pulse),fill=(255,214,100),outline=(255,250,210),width=4)
 
+def camera_move(im, idx, t):
+    """Animated 2D camera with varied shot scale, pan, and gentle tracking."""
+    shot = idx % 7
+    base_zoom = [1.00, 1.16, 1.30, 1.08, 1.24, 1.12, 1.00][shot]
+    zoom = base_zoom + 0.035 * math.sin(t * 0.42 + idx)
+    sw, sh = int(W / zoom), int(H / zoom)
+    cx = W * (0.50 + 0.10 * math.sin(t * 0.24 + idx * 0.9))
+    cy = H * (0.50 + 0.035 * math.sin(t * 0.31 + idx))
+    if shot in (0, 6):
+        cx += 55 * math.sin(t * 0.18)
+    elif shot in (1, 4):
+        cx += 85 * math.sin(t * 0.28)
+    else:
+        cy += 35 * math.sin(t * 0.25)
+    left = max(0, min(W - sw, int(cx - sw / 2)))
+    top = max(0, min(H - sh, int(cy - sh / 2)))
+    crop = im.crop((left, top, left + sw, top + sh))
+    return crop.resize((W, H), Image.Resampling.LANCZOS)
+
 def draw_frame(scene,idx,t):
     im=background(idx,t); d=ImageDraw.Draw(im)
     draw_prop(d,scene,t)
-    # The recurring cast walks, gestures and speaks; they are not static cut-outs.
-    person(d,300+int(22*math.sin(t*.55)),390,(35,105,210),"boy",t,0,0)
-    person(d,610+int(20*math.sin(t*.6+1)),390,(245,190,45),"girl",t,1.7,1)
-    person(d,875+int(12*math.sin(t*.4+2)),365,(45,135,85),"elder",t,3.1,0)
-    # A moving ball gives the foreground additional continuous action.
-    ballx=150+int((t*85)%900); bally=510+int(22*math.sin(t*3+idx))
-    d.ellipse((ballx-18,bally-18,ballx+18,bally+18),fill=(240,105,65),outline=(255,255,255),width=3)
-    return im
+    # Deliberately vary staging and shot composition across scenes.
+    layouts = [
+        [(300,"boy"),(650,"girl"),(970,"elder")],
+        [(390,"boy"),(820,"girl")],
+        [(500,"boy"),(900,"elder")],
+        [(360,"girl"),(820,"boy")],
+        [(470,"elder"),(850,"girl")],
+        [(640,"boy")],
+        [(330,"boy"),(700,"girl"),(990,"elder")]
+    ]
+    palette={"boy":(35,105,210),"girl":(245,190,45),"elder":(45,135,85)}
+    phases={"boy":0.0,"girl":1.7,"elder":3.1}
+    for x,role in layouts[idx % len(layouts)]:
+        phase=phases[role] + idx*0.83
+        offset=int(26*math.sin(t*(0.35+idx*.025)+phase))
+        ground=370 if role=="elder" else 405
+        person(d,x+offset,ground,palette[role],role,t,phase,idx%2)
+    if idx % 3 != 1:
+        ballx=120+int((t*105+idx*130)%(W+100)); bally=540+int(26*math.sin(t*3+idx))
+        d.ellipse((ballx-16,bally-16,ballx+16,bally+16),fill=(240,105,65),outline=(255,255,255),width=3)
+    return camera_move(im,idx,t)
 
 def render_scene(scene,index,audio,speed,target):
     duration=seconds(audio)/speed
