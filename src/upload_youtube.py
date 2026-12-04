@@ -39,13 +39,13 @@ def main():
     credentials.refresh(Request())
 
     youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
-    plan_path = Path("output/documentary.json")
+    plan_path = Path("output/cartoon.json")
     if not plan_path.is_file():
         raise SystemExit("Missing output/documentary.json; refusing upload without unique metadata.")
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
-    hashtags = " ".join(plan.get("hashtags", ["#বাংলা_তথ্যচিত্র", "#জ্ঞান"]))
+    hashtags = " ".join(plan.get("hashtags", ["#বাংলা_কার্টুন", "#বাংলা_গল্প"]))
     title = os.environ.get("YOUTUBE_TITLE", plan["title"])
-    description = os.environ.get("YOUTUBE_DESCRIPTION", plan["description"] + "\n\n" + hashtags + "\n\nপ্রতিদিন নতুন বাংলা তথ্যচিত্র পেতে চ্যানেলটি সাবস্ক্রাইব করুন।")
+    description = os.environ.get("YOUTUBE_DESCRIPTION", plan["description"] + "\n\n" + hashtags + "\n\nপ্রতিদিন নতুন বাংলা কার্টুন গল্প পেতে চ্যানেলটি সাবস্ক্রাইব করুন।")
     visibility = os.environ.get("YOUTUBE_PRIVACY_STATUS", "public").lower()
     if visibility not in {"private", "unlisted", "public"}:
         raise SystemExit("YOUTUBE_PRIVACY_STATUS must be private, unlisted, or public.")
@@ -56,7 +56,7 @@ def main():
             "snippet": {
                 "title": title[:100],
                 "description": description[:5000],
-                "categoryId": "27",
+                "categoryId": "24",
                 "defaultLanguage": "bn",
                 "defaultAudioLanguage": "bn",
             },
