@@ -317,7 +317,7 @@ def main():
     if not music.exists():
         raise SystemExit("Missing original instrumental bed. Run src/generate_ambient_music.py before rendering.")
     run(["ffmpeg","-y","-i",str(joined),"-i",str(music),"-filter_complex","[0:a]loudnorm=I=-16:TP=-1.5:LRA=11[voice];[1:a]volume=0.75,lowpass=f=1200[bg];[voice][bg]amix=inputs=2:duration=first:dropout_transition=3:weights=1 0.25:normalize=0,alimiter=limit=0.95[a]","-map","0:v:0","-map","[a]","-c:v","copy","-c:a","aac","-b:a","160k","-movflags","+faststart",str(OUT)])
-    (ROOT/"output"/"CREDITS.txt").write_text("Visuals: scene-specific clips generated with Muse AI and composited with Bengali typography.\\nMuse AI clips are generated content and should not be represented as verified expedition footage.\\nNarration: Bengali text-to-speech generated with Edge TTS.\\n",encoding="utf-8")
+    with (ROOT/"output"/"CREDITS.txt").open("a",encoding="utf-8") as credits:\n        credits.write("\\nNarration: Bengali text-to-speech generated with Edge TTS.\\nMusic: original ambient instrumental generated for this episode.\\n")
     print(f"VIDEO READY: {OUT} | {OUT.stat().st_size} bytes | {total:.1f}s")
 
 if __name__=="__main__":
