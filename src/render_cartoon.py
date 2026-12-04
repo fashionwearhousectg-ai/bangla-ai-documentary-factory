@@ -83,18 +83,15 @@ def main():
         audio=AUDIO/f"scene-{i+1:02d}.mp3"
         if not audio.exists(): raise SystemExit(f"Missing narration {audio}")
         secs=seconds(audio); target=WORK/f"scene-{i+1:02d}.mp4"
-        cmd=["ffmpeg","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","-","-an","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p",str(target)]
-        proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
-        try:
-            for n in range(max(1,math.ceil(secs*FPS))):
-                proc.stdin.write(draw_frame(scene,i,n/FPS,doc).tobytes())
-            proc.stdin.close()
-            if proc.wait()!=0: raise RuntimeError(f"FFmpeg failed rendering scene {i+1}")
-        except Exception:
-            proc.kill(); raise
-        mux=WORK/f"mux-{i+1:02d}.mp4"
-        run(["ffmpeg","-y","-i",str(target),"-i",str(audio),"-shortest","-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac","-b:a","160k",str(mux)])
-        target.unlink(); mux.replace(target); clips.append(target)
+        still=WORK/f"scene-{i+1:02d}.png"
+        draw_frame(scene,i,0,doc).save(still)
+        # Render one reusable illustration with a gentle zoom; this keeps
+        # long episodes practical on free hosted runners.
+        run(["ffmpeg","-y","-loop","1","-framerate",str(FPS),"-i",str(still),"-i",str(audio),
+             "-vf",f"zoompan=z='min(zoom+0.00012,1.06)':d=1:s={W}x{H}:fps={FPS},format=yuv420p",
+             "-t",f"{secs:.3f}","-map","0:v:0","-map","1:a:0","-c:v","libx264","-preset","ultrafast",
+             "-crf","25","-c:a","aac","-b:a","128k","-shortest",str(target)])
+        clips.append(target)
         print(f"CARTOON_SCENE_READY {i+1}/7 {secs:.1f}s")
     concat=WORK/"concat.txt"
     concat.write_text("".join(f"file '{p.resolve().as_posix()}'\n" for p in clips),encoding="utf-8")
