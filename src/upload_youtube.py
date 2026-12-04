@@ -75,6 +75,11 @@ def main():
     video_id = response.get("id")
     if not video_id:
         raise RuntimeError(f"YouTube API did not return a video ID: {response}")
+    # The video is already published at this point. Report success before the
+    # optional thumbnail call so a channel thumbnail-permission error cannot
+    # mark a successful video upload as a failed workflow or trigger duplicates.
+    print(f"UPLOAD_SUCCESS video_id={video_id} privacy={visibility}", flush=True)
+    print(f"https://www.youtube.com/watch?v={video_id}", flush=True)
     if THUMBNAIL.is_file():
         try:
             youtube.thumbnails().set(
@@ -83,12 +88,10 @@ def main():
             ).execute()
             print(f"THUMBNAIL_UPLOAD_SUCCESS file={THUMBNAIL}")
         except Exception as exc:
-            print(f"THUMBNAIL_UPLOAD_FAILED video_id={video_id}: {type(exc).__name__}: {exc}", file=sys.stderr)
-            raise
+            print(f"::warning::Video uploaded successfully, but custom thumbnail could not be set. video_id={video_id}; {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+            print("THUMBNAIL_UPLOAD_SKIPPED video upload remains successful. Enable custom thumbnails in YouTube Studio and retry thumbnail setting separately.", flush=True)
     else:
-        raise SystemExit(f"Custom thumbnail is missing: {THUMBNAIL}")
-    print(f"UPLOAD_SUCCESS video_id={video_id} privacy={visibility}")
-    print(f"https://www.youtube.com/watch?v={video_id}")
+        print(f"::warning::Custom thumbnail file is missing: {THUMBNAIL}. Video upload remains successful.", file=sys.stderr, flush=True)
     return 0
 
 
