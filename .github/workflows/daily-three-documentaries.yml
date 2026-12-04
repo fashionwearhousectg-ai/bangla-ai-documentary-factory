@@ -62,7 +62,7 @@ jobs:
 
       - name: Generate free Bengali narration
         run: |
-          python src/generate_scene_voiceovers.py --input output/voiceover.txt --output-dir output/audio/scenes --voice bn-BD-NabanitaNeural --rate=-2% --pitch=+1Hz
+          python src/generate_scene_voiceovers.py --input output/voiceover.txt --output-dir output/audio/scenes --voice bn-BD-PradeepNeural --rate=-2% --pitch=+1Hz
 
       - name: Create original background music
         run: python src/generate_ambient_music.py
