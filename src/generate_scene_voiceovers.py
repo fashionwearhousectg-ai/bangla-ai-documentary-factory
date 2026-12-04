@@ -12,7 +12,7 @@ VOICE = "bn-BD-PradeepNeural"
 def clean_narration(value):
     # A scene is one narration unit. Internal blank lines must never create
     # extra audio tracks.
-    return re.sub(r"\\s+", " ", str(value or "")).strip()
+    return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
 async def synthesize(text, output, voice, rate, pitch):
