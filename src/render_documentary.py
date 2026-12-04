@@ -209,11 +209,13 @@ def render_art(theme,t,scene):
     return im.convert("RGB")
 
 
-def render_photo(scene,t,image_path):
-    """Animate a sourced still with a subtle Ken Burns zoom and pan."""
+def prepare_photo(image_path):
     from PIL import ImageOps
     with Image.open(image_path) as source:
-        base=ImageOps.fit(source.convert("RGB"),(W,H),method=Image.Resampling.LANCZOS)
+        return ImageOps.fit(source.convert("RGB"),(W,H),method=Image.Resampling.LANCZOS)
+
+def render_photo(scene,t,base):
+    """Animate a sourced still with a subtle Ken Burns zoom and pan."""
     zoom=1.0+min(0.10,t/100.0)
     cw=max(1,int(W/zoom)); ch=max(1,int(H/zoom))
     left=int(max(0,W-cw)*min(1.0,t/35.0)); top=max(0,(H-ch)//2)
@@ -227,6 +229,31 @@ def render_photo(scene,t,image_path):
     d.text((1005,80),scene["fact"],font=FONT_LABEL,fill=(255,222,157,255),anchor="mm")
     return im.convert("RGB")
 
+\n
+def render_generic(scene,t):
+    """Neutral cinematic motion background when no suitable licensed still is found."""
+    im=Image.new("RGB",(W,H))
+    px=im.load()
+    for y in range(H):
+        shade=int(8+22*y/H)
+        for x in range(W):
+            glow=max(0,1-abs(x-(W*(0.35+0.18*math.sin(t*0.08))))/850)
+            px[x,y]=(4+int(8*glow),shade+int(22*glow),24+int(34*glow))
+    d=ImageDraw.Draw(im,"RGBA")
+    for k in range(12):
+        x=int((k*137+t*(9+k%4)*5)%(W+80))-40
+        y=130+(k*79)%430
+        radius=18+(k%4)*12
+        d.ellipse((x-radius,y-radius,x+radius,y+radius),outline=(100,190,205,45),width=2)
+    d.rectangle((0,0,W,125),fill=(0,0,0,45))
+    d.rectangle((0,560,W,H),fill=(0,0,0,145))
+    d.rounded_rectangle((55,590,1225,700),radius=18,fill=(2,16,27,205),outline=(79,167,184,130),width=2)
+    d.text((78,610),scene["title"],font=FONT,fill=(255,255,255,255),stroke_width=2,stroke_fill=(0,0,0,170))
+    d.text((78,665),scene["sub"],font=FONT_SMALL,fill=(174,224,234,235))
+    d.rounded_rectangle((790,48,1220,112),radius=14,fill=(1,22,34,190),outline=(255,196,111,170),width=2)
+    d.text((1005,80),scene["fact"],font=FONT_LABEL,fill=(255,222,157,255),anchor="mm")
+    return im
+
 \ndef render_scene(index,scene,audio):
     target=WORK/f"scene-{index:02d}.mp4"
     seconds=duration(audio)
@@ -235,11 +262,12 @@ def render_photo(scene,t,image_path):
     # under its own narration, then add Bengali title/fact typography.
     stock_image=Path("output")/"stock-scenes"/f"scene-{index:02d}.jpg"
     if stock_image.exists():
+        photo_base=prepare_photo(stock_image)
         frames=max(1,math.ceil(seconds*FPS))
         cmd=["ffmpeg","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","-","-an","-c:v","libx264","-preset","fast","-crf","21","-pix_fmt","yuv420p","-movflags","+faststart",str(target)]
         proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
         try:
-            for n in range(frames): proc.stdin.write(render_photo(scene,n/FPS,stock_image).tobytes())
+            for n in range(frames): proc.stdin.write(render_photo(scene,n/FPS,photo_base).tobytes())
             proc.stdin.close(); code=proc.wait()
             if code: raise subprocess.CalledProcessError(code,cmd)
         except Exception:
@@ -276,7 +304,7 @@ def render_photo(scene,t,image_path):
     proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
     try:
         for n in range(frames):
-            frame=render_art(scene["theme"],n/FPS,scene)
+            frame=render_generic(scene,n/FPS)
             proc.stdin.write(frame.tobytes())
         proc.stdin.close()
         code=proc.wait()
