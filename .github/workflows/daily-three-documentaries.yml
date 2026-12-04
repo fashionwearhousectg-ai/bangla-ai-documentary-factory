@@ -1,4 +1,4 @@
-name: Daily three unique public Bangla documentaries
+name: Daily Three Bangla Cartoon Stories
 
 on:
   schedule:
@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: daily-documentary-${{ github.run_id }}
+  group: daily-cartoon-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -25,8 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        name: Checkout cartoon factory
 
       - name: Validate required secrets
         env:
@@ -40,74 +40,66 @@ jobs:
           done
           test "$missing" -eq 0
 
-      - name: Install FFmpeg, Bengali fonts and Python packages
+      - name: Install free rendering tools
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core
           python -m pip install --upgrade pip
           python -m pip install requests edge-tts pillow numpy google-api-python-client google-auth-httplib2 google-auth-oauthlib
 
-      - name: Generate a unique topic and full Bangla script
+      - name: Generate a new Bangla cartoon story
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            python src/generate_daily_documentary.py --slot "${{ inputs.slot }}"
+            python src/generate_daily_cartoon.py --slot "${{ inputs.slot }}"
           else
-            python src/generate_daily_documentary.py --slot auto
+            python src/generate_daily_cartoon.py --slot auto
           fi
 
-      - name: Generate Bengali narration audio
+      - name: Generate free Bengali narration
         run: |
-          python src/generate_scene_voiceovers.py \
-            --input output/voiceover.txt \
-            --output-dir output/audio/scenes \
-            --voice bn-BD-PradeepNeural \
-            --rate=-5% \
-            --pitch=-2Hz
+          python src/generate_scene_voiceovers.py --input output/voiceover.txt --output-dir output/audio/scenes --voice bn-BD-PradeepNeural --rate=-4% --pitch=-1Hz
 
-      - name: Create original ambient instrumental music
+      - name: Create original background music
         run: python src/generate_ambient_music.py
 
-      - name: Generate seven attributed documentary photographs
-        run: python src/generate_stock_scenes.py
+      - name: Render 2D cartoon episode
+        run: python src/render_cartoon.py
 
-      - name: Render complete documentary
-        run: python src/render_documentary.py
+      - name: Generate custom thumbnail
+        run: python src/generate_cartoon_thumbnail.py
 
-      - name: Validate duration and topic
+      - name: Validate duration before public upload
         run: |
           python - <<'PY'
           import json, subprocess
           from pathlib import Path
-          plan=json.loads(Path("output/documentary.json").read_text(encoding="utf-8"))
-          video=Path("output/first-documentary.mp4")
-          if not video.exists() or video.stat().st_size < 100000:
-              raise SystemExit("Rendered video is missing or too small.")
+          doc=json.loads(Path("output/cartoon.json").read_text(encoding="utf-8"))
+          video=Path("output/cartoon.mp4")
+          if not video.exists() or video.stat().st_size < 100000: raise SystemExit("Cartoon video missing or too small")
           duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(video)],text=True).strip())
-          print(f"TOPIC: {plan['topic']}")
-          print(f"DURATION_SECONDS: {duration:.1f}")
-          if duration < 480 or duration > 660:
-              raise SystemExit("Documentary is shorter than seven minutes; refusing public upload.")
+          print("TOPIC:",doc["topic"]); print("DURATION_SECONDS:",duration)
+          if not 420 <= duration <= 540: raise SystemExit("Episode must be 7-9 minutes; refusing upload")
           PY
 
-      - name: Upload directly to YouTube as PUBLIC
+      - name: Upload video, metadata and custom thumbnail as PUBLIC
         env:
           YOUTUBE_CLIENT_SECRET_JSON: ${{ secrets.YOUTUBE_CLIENT_SECRET_JSON }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           YOUTUBE_PRIVACY_STATUS: public
-          YOUTUBE_VIDEO: output/first-documentary.mp4
+          YOUTUBE_VIDEO: output/cartoon.mp4
+          YOUTUBE_THUMBNAIL: output/thumbnail.jpg
         run: python src/upload_youtube.py
 
-      - name: Save video and topic metadata
+      - name: Save episode files for review
         uses: actions/upload-artifact@v4
         with:
-          name: documentary-${{ github.run_id }}
+          name: cartoon-${{ github.run_id }}
           path: |
-            output/first-documentary.mp4
-            output/documentary.json
-            output/voiceover.txt
+            output/cartoon.mp4
+            output/cartoon.json
+            output/thumbnail.jpg
             output/CREDITS.txt
           if-no-files-found: error
           retention-days: 7
-
