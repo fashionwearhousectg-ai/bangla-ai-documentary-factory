@@ -9,27 +9,39 @@ permissions:
 jobs:
   render-preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: animation
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: professional-2d-engine
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: animation/package.json
+      - name: Verify animation project path
+        run: |
+          echo "Checked out ref: $(git rev-parse --abbrev-ref HEAD)"
+          echo "Workspace: $GITHUB_WORKSPACE"
+          test -d "$GITHUB_WORKSPACE/animation" || { echo "::error::animation directory is missing from professional-2d-engine branch"; exit 1; }
+          test -f "$GITHUB_WORKSPACE/animation/package.json" || { echo "::error::animation/package.json is missing"; exit 1; }
+          test -f "$GITHUB_WORKSPACE/animation/src/index.jsx" || { echo "::error::animation/src/index.jsx is missing"; exit 1; }
       - name: Install animation renderer
         run: npm install
+        working-directory: animation
       - name: Render 10-second 1080p animation preview
         run: |
           mkdir -p out
           npm run render
+        working-directory: animation
       - name: Validate output
         run: |
           test -s out/preview.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of default=noprint_wrappers=1 out/preview.mp4
+        working-directory: animation
       - uses: actions/upload-artifact@v4
         with:
           name: professional-2d-animation-preview
           path: animation/out/preview.mp4
+          if-no-files-found: error
           retention-days: 7
