@@ -18,12 +18,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: animation/package-lock.json
       - name: Install animation renderer
         run: npm install
       - name: Render 10-second 1080p animation preview
-        run: npm run render
+        run: |
+          mkdir -p out
+          npm run render
       - name: Validate output
         run: |
           test -s out/preview.mp4
