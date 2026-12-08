@@ -1,0 +1,35 @@
+name: Professional 2D Animation Preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: animation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: animation/package-lock.json
+      - name: Install animation renderer
+        run: npm install
+      - name: Render 10-second 1080p animation preview
+        run: npm run render
+      - name: Validate output
+        run: |
+          test -s out/preview.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of default=noprint_wrappers=1 out/preview.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: professional-2d-animation-preview
+          path: animation/out/preview.mp4
+          retention-days: 7
