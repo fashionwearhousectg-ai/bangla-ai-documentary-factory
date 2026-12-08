@@ -29,7 +29,7 @@ jobs:
       - name: Install animation renderer
         run: npm install
         working-directory: animation
-      - name: Render 10-second 1080p animation preview
+      - name: Render 45-second multi-scene 1080p storyboard preview
         run: |
           mkdir -p out
           npm run render
